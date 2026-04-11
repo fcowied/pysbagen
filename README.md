@@ -21,9 +21,9 @@ A Python port of [SBaGen](http://uazu.net/sbagen/) — the Sequenced Binaural Be
 
 ## Features
 
-- **Binaural beat generation** — exact port of the C algorithm; carrier + beat frequencies, full amplitude control
-- **Pink noise** — exact port of C's `noise2()`, 9-band algorithm with interpolation, spectral slope ~-3 dB/oct, int32 wrap-around for bit-perfect reproduction
-- **Bell, SPIN, MIX voices** — all original voice types supported
+- **Binaural beat generation** — exact port of the C code; carrier + beat frequencies, full amplitude control
+- **Pink noise** — 9-band algorithm with interpolation, spectral slope ~-3 dB/oct, int32 wrap-around for bit-perfect reproduction
+- **Bell, SPIN, MIX voices** — all original SBaGen voice types supported
 - **Predefined sequences** — brainwave presets (delta through gamma), drop, and slide sequences
 - **Background audio mixing** — mix OGG/WAV/MP3 files into your session at a configurable amplitude
 - **OGG looper** — seamless background loops via `SBAGEN_LOOPER` tag embedded in OGG comments
