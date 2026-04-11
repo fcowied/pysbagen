@@ -37,11 +37,14 @@ A Python port of [SBaGen](http://uazu.net/sbagen/) — the Sequenced Binaural Be
 ## Installation
 
 ```bash
+git clone https://github.com/fcowied/pysbagen.git
+cd pysbagen
+
 # Base install — generation, rendering, CLI
-pip install pysbagen
+pip install .
 
 # Full install — adds soundfile, scipy, sounddevice, librosa
-pip install pysbagen[audio]
+pip install ".[audio]"
 ```
 
 You'll need the `[audio]` extra for:
