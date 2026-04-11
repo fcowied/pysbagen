@@ -49,3 +49,5 @@ originals/
 
 # Internal notes
 md/
+dist/
+build/

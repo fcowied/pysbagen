@@ -55,11 +55,8 @@ pysbagen = "pysbagen.cli.main:main"
 Homepage = "https://github.com/fcowied/pysbagen"
 Documentation = "https://github.com/fcowied/pysbagen#readme"
 
-[tool.setuptools]
-package-dir = {"" = "pysbagen"}
-
 [tool.setuptools.packages.find]
-where = ["pysbagen"]
+where = ["."]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
