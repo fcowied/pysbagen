@@ -57,6 +57,7 @@ Documentation = "https://github.com/fcowied/pysbagen#readme"
 
 [tool.setuptools.packages.find]
 where = ["."]
+exclude = ["tests*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
