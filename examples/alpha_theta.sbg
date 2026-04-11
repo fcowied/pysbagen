@@ -1,0 +1,9 @@
+# Example SBG sequence: Alpha-Theta transition
+# 8Hz (relaxed, 8-12 Hz) for 3 minutes
+# Then transition to 6Hz (meditative, 4-8 Hz) for 3 minutes
+# Pink noise background throughout
+
+0:00 mix/30
+0:00 0/8
+3:00 0/6
+6:00 off

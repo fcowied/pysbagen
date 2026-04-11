@@ -1,0 +1,77 @@
+[build-system]
+requires = ["setuptools>=61.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pysbagen"
+version = "1.5.0"
+description = "Sequenced Binaural Beat Generator - Python implementation"
+readme = "README.md"
+license = {text = "GPL-2.0-only"}
+authors = [
+    {name = "Alvaro Egaña"},
+]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: End Users/Desktop",
+    "License :: OSI Approved :: GNU General Public License v2 (GPLv2)",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.8",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+]
+requires-python = ">=3.8"
+dependencies = [
+    "numpy>=1.20.0",
+    "rich>=13.0.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.0.0",
+    "pytest-cov>=4.0.0",
+]
+audio = [
+    "soundfile>=0.12.0",
+    "scipy>=1.9.0",
+    "sounddevice>=0.4.0",
+    "librosa>=0.10.0",
+]
+all = [
+    "soundfile>=0.12.0",
+    "scipy>=1.9.0",
+    "sounddevice>=0.4.0",
+    "librosa>=0.10.0",
+    "pytest>=7.0.0",
+    "pytest-cov>=4.0.0",
+]
+
+[project.scripts]
+pysbagen = "pysbagen.cli.main:main"
+
+[project.urls]
+Homepage = "https://github.com/fcowied/pysbagen"
+Documentation = "https://github.com/fcowied/pysbagen#readme"
+
+[tool.setuptools]
+package-dir = {"" = "pysbagen"}
+
+[tool.setuptools.packages.find]
+where = ["pysbagen"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+python_files = ["test_*.py"]
+python_classes = ["Test*"]
+python_functions = ["test_*"]
+addopts = "-v --tb=short"
+
+[tool.ruff]
+line-length = 100
+target-version = "py38"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "N", "D", "UP", "B", "C4"]
+ignore = ["D100", "D104"]

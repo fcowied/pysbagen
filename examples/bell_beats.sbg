@@ -1,0 +1,10 @@
+# Example SBG sequence: Bell tones with binaural beat
+# Bell chime every 5 seconds
+# Binaural beat at 10Hz (Alpha, focused relaxation)
+
+0:00 0/10
+0:00 bell/200
+0:05 bell/200
+0:10 bell/200
+0:15 bell/200
+0:20 off
