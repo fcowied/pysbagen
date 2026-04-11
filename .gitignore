@@ -46,3 +46,6 @@ htmlcov/
 # Large assets / reference material
 backgrounds/
 originals/
+
+# Internal notes
+md/
