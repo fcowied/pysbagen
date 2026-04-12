@@ -79,16 +79,21 @@ def analyze_background(
     carriers: Optional[List[float]] = None,
     target_rms_dbfs: float = -12.0,
     max_duration_s: float = 120.0,
+    binaural_margin_db: float = 12.0,
 ) -> AmplitudeProposal:
     """Analyse a background audio file and propose balanced amplitudes.
 
     Args:
-        path:             Path to OGG/WAV/MP3 background file.
-        carriers:         List of binaural carrier frequencies (Hz).
-                          Used for spectral masking check. Can be None.
-        target_rms_dbfs:  Target RMS for the mix in the final output
-                          (default -12 dBFS).
-        max_duration_s:   Only analyse the first N seconds (for speed).
+        path:                Path to OGG/WAV/MP3 background file.
+        carriers:            List of binaural carrier frequencies (Hz).
+                             Used to measure masking at the exact carrier bands.
+                             If None, checks a default range (50-400 Hz).
+        target_rms_dbfs:     Target RMS for the mix in the final output
+                             (default -12 dBFS).
+        max_duration_s:      Only analyse the first N seconds (for speed).
+        binaural_margin_db:  How many dB the binaural tone should be above the
+                             noise floor in the critical band around the carrier
+                             (default 12 dB = clearly audible, not intrusive).
 
     Returns:
         AmplitudeProposal with mix/pink/binaural values and reasoning.
@@ -96,7 +101,7 @@ def analyze_background(
     from pysbagen.analysis.audio_type import classify_file
 
     profile = classify_file(path, max_duration_s=max_duration_s)
-    return _propose(profile, carriers or [], target_rms_dbfs, path)
+    return _propose(profile, carriers or [], target_rms_dbfs, path, binaural_margin_db)
 
 
 def apply_to_sbg(
@@ -163,6 +168,7 @@ def _propose(
     carriers: List[float],
     target_rms_dbfs: float,
     path: str,
+    binaural_margin_db: float = 12.0,
 ) -> AmplitudeProposal:
     from pysbagen.analysis.audio_type import AudioType
 
@@ -202,34 +208,17 @@ def _propose(
     pink_amp = np.clip(mix_amp * pink_ratio, 0.1, 50.0)
 
     # --- BINAURAL amplitude ---
-    # Base: -25 dB relative to mix (~0.056 * mix_amp)
-    if atype == AudioType.MUSIC_RHYTHMIC:
-        binaural_ratio = 0.030   # rhythm masks more → louder
-    elif atype == AudioType.NATURE_NOISE and profile.band_sub_bass > 0.5:
-        binaural_ratio = 0.025   # lots of low energy → slightly louder
-    elif atype in (AudioType.MUSIC_TONAL, AudioType.AMBIENT):
-        binaural_ratio = 0.015   # quiet background → softer binaurals
-    else:
-        binaural_ratio = 0.020
-
-    binaural_amp = np.clip(mix_amp * binaural_ratio, 0.5, 30.0)
-
-    # --- Spectral masking check ---
-    warnings = []
-    import soundfile as sf
-    if carriers:
-        try:
-            with sf.SoundFile(path) as f:
-                sr = f.samplerate
-                data = f.read(frames=min(f.frames, int(60 * sr)),
-                              dtype="float32", always_2d=True)
-            y = data.mean(axis=1)
-            warnings = _masking_check(y, sr, carriers, binaural_amp, mix_amp)
-            # If any carrier is masked, boost binaural by 50%
-            if any("loud band" in w for w in warnings):
-                binaural_amp = np.clip(binaural_amp * 1.5, 0.5, 30.0)
-        except Exception:
-            pass
+    # Derived from the synthesis chain (timeline.py):
+    #   mix output in band   = file_psd(f) * (mix_amp/100)^2 * band_hz
+    #   binaural output RMS² = (binaural_amp/100)^2 / 2
+    #
+    # Audibility condition:  binaural_rms >= noise_rms_in_band * 10^(margin/20)
+    # Solving:  binaural_amp = sqrt(2) * mix_amp * sqrt(psd(f)*bw) * 10^(margin/20)
+    #
+    # margin_db is the only parameter: how many dB above the masking noise floor.
+    binaural_amp, warnings = _binaural_for_audibility(
+        path, mix_amp, carriers, binaural_margin_db
+    )
 
     # Round to 1 decimal
     mix_amp      = round(float(mix_amp),      1)
@@ -237,8 +226,8 @@ def _propose(
     binaural_amp = round(float(binaural_amp), 1)
 
     # --- Explanation ---
-    db_mix_to_bin = 20 * np.log10(binaural_amp / mix_amp) if mix_amp > 0 else 0
-    db_mix_to_pink = 20 * np.log10(pink_amp / mix_amp) if mix_amp > 0 else 0
+    db_mix_to_bin  = 20 * np.log10(binaural_amp / mix_amp) if mix_amp > 0 else 0
+    db_mix_to_pink = 20 * np.log10(pink_amp / mix_amp)     if mix_amp > 0 else 0
     explanation = (
         f"Background: {profile.audio_type.value}  "
         f"RMS={profile.rms_dbfs:.1f} dBFS  "
@@ -247,7 +236,8 @@ def _propose(
         f"  pink/{pink_amp}: spectral complement "
         f"({db_mix_to_pink:.0f} dB below mix)\n"
         f"  binaural/{binaural_amp}: "
-        f"entrainment ({db_mix_to_bin:.0f} dB below mix)"
+        f"+{binaural_margin_db:.0f} dB above noise floor at carrier band "
+        f"({db_mix_to_bin:.0f} dB below mix)"
     )
 
     return AmplitudeProposal(
@@ -261,6 +251,87 @@ def _propose(
         explanation=explanation,
         warnings=warnings,
     )
+
+
+def _binaural_for_audibility(
+    path: str,
+    mix_amp: float,
+    carriers: List[float],
+    margin_db: float,
+    band_hz: float = 100.0,
+) -> tuple:
+    """Compute binaural amplitude (%) and masking warnings.
+
+    The synthesis chain maps:
+      mix output amplitude  = audio_sample * mix_amp/100
+      binaural peak output  = binaural_amp/100   →  RMS = binaural_amp/(100*√2)
+
+    Audibility condition (tone in noise, critical-band masking):
+      binaural_rms  ≥  noise_rms_in_band * 10^(margin_db/20)
+
+    Solving for binaural_amp:
+      binaural_amp = √2 * mix_amp * √(PSD(f_carrier) * band_hz) * 10^(margin_db/20)
+
+    Args:
+        path:       Background audio file.
+        mix_amp:    Mix amplitude (0-100%) already computed.
+        carriers:   Binaural carrier frequencies in Hz (empty → default range).
+        margin_db:  dB above noise floor for clear audibility (default 12).
+        band_hz:    Critical band width in Hz (default 100).
+
+    Returns:
+        (binaural_amp, warnings)
+    """
+    import soundfile as sf
+    from scipy.signal import welch
+
+    check_freqs = list(carriers) if carriers else [75.0, 150.0, 250.0, 350.0]
+    warnings = []
+
+    try:
+        with sf.SoundFile(path) as f:
+            sr = f.samplerate
+            data = f.read(frames=min(f.frames, int(60 * sr)),
+                          dtype="float32", always_2d=True)
+        y = data.mean(axis=1).astype(np.float64)
+
+        freqs, psd = welch(y, fs=sr, nperseg=4096)
+        df = float(freqs[1] - freqs[0])
+
+        max_band_power = 0.0
+        for fc in check_freqs:
+            lo = max(0.0, fc - band_hz / 2)
+            hi = fc + band_hz / 2
+            mask = (freqs >= lo) & (freqs <= hi)
+            if not mask.any():
+                continue
+            power = float(np.sum(psd[mask]) * df)
+            if power > max_band_power:
+                max_band_power = power
+            # Warning if the band is unusually loud (might mask the carrier)
+            peak = np.max(y)
+            if peak > 1e-9:
+                band_db = 10 * np.log10(power / (peak ** 2 + 1e-30) + 1e-30)
+                if band_db > -20.0:
+                    warnings.append(
+                        f"carrier {fc:.0f} Hz: loud background band "
+                        f"({band_db:.0f} dB). Binaural amplitude computed "
+                        f"from actual noise floor."
+                    )
+
+        if max_band_power < 1e-30:
+            # No detectable energy at carriers: conservative fallback
+            amp = float(np.clip(mix_amp * 0.10, 0.5, 50.0))
+            return amp, warnings
+
+        noise_rms_in_band = np.sqrt(max_band_power)
+        binaural_amp = (
+            np.sqrt(2.0) * mix_amp * noise_rms_in_band * (10.0 ** (margin_db / 20.0))
+        )
+        return float(np.clip(binaural_amp, 0.5, 50.0)), warnings
+
+    except Exception:
+        return float(np.clip(mix_amp * 0.15, 0.5, 50.0)), warnings
 
 
 def _masking_check(

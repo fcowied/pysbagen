@@ -1,32 +1,26 @@
-# API Reference
+# Python API Reference
 
-Complete Python API documentation for PySBaGen.
+Everything you can do from Python. This page covers the full API — from high-level convenience functions down to the core classes
 
 ---
 
-## Package Structure
+## Quick Overview
 
 ```
 pysbagen/
-├── pysbagen/
-│   ├── __init__.py          # Top-level functions: play, render, to_array, play_spec
-│   ├── player.py            # Player class, ArrayOutput class
-│   ├── analysis/
-│   │   ├── audio_type.py    # classify_file, classify_audio, AudioProfile, AudioType
-│   │   ├── background.py    # analyze_background, apply_to_sbg, AmplitudeProposal
-│   │   └── looper.py        # find_loop_points, make_loopable, LoopCandidate
-│   ├── cli/                 # Command-line interface
-│   ├── core/                # Core audio generation
-│   ├── decoders/            # Audio file decoders
-│   ├── output/              # Audio output classes
-│   └── parsing/             # Sequence file parsing
+├── __init__.py          # play(), render(), to_array(), play_spec()
+├── player.py           # Player class
+└── analysis/
+    ├── audio_type.py  # classify_file(), AudioProfile
+    ├── background.py # analyze_background(), apply_to_sbg()
+    └── looper.py     # find_loop_points(), make_loopable()
 ```
 
 ---
 
-## Top-level Functions (`pysbagen.*`)
+## Top-level Functions
 
-These convenience functions are importable directly from the `pysbagen` package.
+The easy entry points. Import these directly from `pysbagen`:
 
 ---
 

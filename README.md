@@ -1,104 +1,162 @@
 # PySBaGen
 
-A Python port of [SBaGen](http://uazu.net/sbagen/) — the Sequenced Binaural Beat Generator. PySBaGen generates binaural beats, pink noise, and mixed audio sessions from `.sbg` sequence files or Python code. It's fully compatible with the original C program's algorithms and file format.
+PySBaGen is a Python port of [SBaGen](http://uazu.net/sbagen/), the Sequenced Binaural Beat Generator. If you've used the original C program, you'll find the same algorithm, the same file format, and the same idea — just running in Python. If you're new to SBaGen entirely, PySBaGen gives you brainwave entrainment sessions, pink noise, and the ability to layer your own ambient background audio, all controllable from the command line or through a clean Python API.
+
+This isn't a rewrite with different ideas — it's a faithful port. The binaural beat math is the same, the pink noise generator uses Paul Kellett's nine-band algorithm (the same one SBaGen used), and .sbg sequence files work exactly as they did before. If you have an old SBaGen session file sitting around, PySBaGen will play it.
 
 ---
 
 ## Table of Contents
 
-- [Features](#features)
+- [What PySBaGen Can Do](#what-pysbagen-can-do)
 - [Installation](#installation)
 - [Quick Start — CLI](#quick-start--cli)
 - [Quick Start — Python API](#quick-start--python-api)
-- [SBG File Format](#sbg-file-format)
+- [The .sbg File Format](#the-sbg-file-format)
 - [CLI Reference](#cli-reference)
 - [Predefined Sequences](#predefined-sequences)
-- [Audio Analysis Tools](#audio-analysis-tools--python-api)
-- [Make-Loopable Tool](#make-loopable-tool)
+- [Audio Analysis Tools — Python API](#audio-analysis-tools--python-api)
+- [Making Audio Loopable](#making-audio-loopable)
 - [Technical Notes](#technical-notes)
 
 ---
 
-## Features
+## What PySBaGen Can Do
 
-- **Binaural beat generation** — exact port of the C code; carrier + beat frequencies, full amplitude control
-- **Pink noise** — 9-band algorithm with interpolation, spectral slope ~-3 dB/oct, int32 wrap-around for bit-perfect reproduction
-- **Bell, SPIN, MIX voices** — all original SBaGen voice types supported
-- **Predefined sequences** — brainwave presets (delta through gamma), drop, and slide sequences
-- **Background audio mixing** — mix OGG/WAV/MP3 files into your session at a configurable amplitude
-- **OGG looper** — seamless background loops via `SBAGEN_LOOPER` tag embedded in OGG comments
-- **24-hour programmed sequences** — schedule tone transitions across a full day using absolute or relative time specs
-- **Python API** — `Player`, `play()`, `render()`, `to_array()`, `play_spec()` for notebook and script use
-- **Audio analysis** — `classify_file()`, `analyze_background()`, `apply_to_sbg()` for automatic amplitude balancing
-- **Auto loop-point detection** — `make_loopable()` / `make-loopable` CLI finds optimal loop points in background audio
+PySBaGen brings the classic SBaGen experience to Python — if you've used the original C program, you'll feel right at home. If you haven't, here's what you're getting into.
+
+At its core, PySBaGen generates **binaural beats**: two slightly different frequencies played to each ear, creating a gentle "beat" that your brain perceives as a third tone. This is the foundation of brainwave entrainment, and PySBaGen handles it the same way the original did — carrier frequencies, beat frequencies, and amplitude all work exactly as you'd expect.
+
+Beyond beats, PySBaGen can also generate **pink noise** — that warm, ambient sound we associate with waterfalls, rainfall, or ocean waves. It's generated using a 9-band algorithm that produces a natural -3 dB/octave rolloff, giving it that organic, non-aggressive quality that makes it perfect for masking distractions without drawing attention to itself.
+
+You can layer multiple sounds together. Mix a binaural beat with pink noise, add a bell tone for gentle alerts, or use a "spinning" tone that rotates around your head in stereo. The original SBaGen offered these voices — Bell, SPIN, and MIX — and PySBaGen supports them all.
+
+For quick sessions, PySBaGen comes with **built-in brainwave presets**: delta for deep sleep, theta for meditation, alpha for relaxed focus, beta for alertness, gamma for high concentration, and everything in between. There's also a "drop" sequence that gradually lowers the beat frequency to guide you deeper, and a "slide" sequence for sweeping smoothly between frequencies.
+
+If you have a background audio file — rain sounds, ambient music, whatever soothes you — PySBaGen can **mix it in** alongside your tones. Just load an OGG, WAV, or MP3 file and set its amplitude. When an audio file loops, PySBaGen checks for a special `SBAGEN_LOOPER` tag in the file's metadata (you can add this with the `make-loopable` tool) and uses that information to create a seamless, click-free loop.
+
+PySBaGen can **run scheduled sessions** too — instead of starting NOW, you can schedule tone changes at specific times of day, or set up a full 24-hour sequence that runs from 8 AM to 10 PM. Use absolute times like `08:00` or relative offsets like `+0:15`.
+
+On the Python side, PySBaGen gives you straightforward tools: `render()` to write WAV files, `play()` to stream to your audio device, `to_array()` if you want the raw samples (great for Jupyter notebooks), and a `Player` class for fine-grained control. There's also `play_spec()` for quick experiments without needing a .sbg file.
+
+For audio production workflows, PySBaGen includes **analysis tools**: figure out what kind of audio you have (nature noise, music, ambient), calculate balanced amplitude levels for mixing tones with background audio, and find the best loop points in any recording. These tools are especially useful when you're preparing files for long sessions or building a library of background tracks.
 
 ---
 
 ## Installation
 
+If you've got Python and pip installed, getting PySBaGen running takes just a couple of commands:
+
 ```bash
 git clone https://github.com/fcowied/pysbagen.git
 cd pysbagen
-
-# Base install — generation, rendering, CLI
 pip install .
+```
 
-# Full install — adds soundfile, scipy, sounddevice, librosa
+That's the base install — it gives you the core library, rendering, and the CLI. If you want to play audio directly to your speakers, read OGG or MP3 background files, or use the analysis tools, grab the audio extras:
+
+```bash
 pip install ".[audio]"
 ```
 
-You'll need the `[audio]` extra for:
-
-- Playing audio to a device (`play()`, `-S` flag without `-W`)
-- Reading OGG/MP3 background files (`-m`)
-- Audio analysis tools (`analyze-bg`, `make-loopable`)
+This pulls in soundfile (for audio I/O), scipy, sounddevice (for playback), and librosa (for analysis). Without it, PySBaGen still works — you just can't play to speakers or read compressed audio formats directly.
 
 ---
 
 ## Quick Start — CLI
 
+The quickest way to hear something is with **immediate mode** — just tell PySBaGen what to play, no file needed:
+
 ```bash
-# Immediate mode: play a tone spec without a .sbg file
 pysbagen -i "100+7/60 pink/5"
+```
 
-# Play a built-in preset for 30 minutes
+This plays a 100 Hz carrier with a 7 Hz beat at 60% amplitude, mixed with pink noise at 5%. Simple, no fuss.
+
+If you just want to sample one of the brainwave presets:
+
+```bash
 pysbagen -p alpha -L 0:30
+```
 
-# Render a session to WAV (1 hour)
+Plays alpha waves (100 Hz carrier, 10 Hz beat) for 30 minutes. That's it.
+
+When you're ready to commit to a file, render to WAV:
+
+```bash
 pysbagen -S -W -L 1:00:00 -o session.wav my-session.sbg
+```
 
-# Mix with background audio
+The `-S` flag turns on audio output, `-W` adds a WAV header (you need this to write a file), `-L` limits the session to 1 hour, and `-o` names your output file.
+
+Want to layer in some background ambience? Just add `-m`:
+
+```bash
 pysbagen -S -m rain.ogg -W -L 0:30 -o meditation.wav my-session.sbg
+```
 
-# Quick preview at 100x speed (1 hour compressed to ~36 seconds)
+PySBaGen handles the loop automatically — it looks for the `SBAGEN_LOOPER` tag; if your rain file doesn't have one, it still loops, but might not be perfectly seamless.
+
+Testing a long session? Speed it up with `-q`:
+
+```bash
 pysbagen -S -q 100 -W -L 1:00:00 -o test.wav my-session.sbg
 ```
+
+This renders a 1-hour session at 100x speed — down to ~36 seconds. Great for checking that your sequence does what you expect before rendering at full speed.
 
 ---
 
 ## Quick Start — Python API
 
+If you're working in a script or Jupyter notebook, PySBaGen's Python API makes life easy.
+
+**Render to WAV:**
+
 ```python
 import pysbagen
-
-# Render .sbg to WAV
 pysbagen.render("session.sbg", "output.wav", duration_s=3600, quick=1)
+```
 
-# Render to numpy array (e.g. for Jupyter notebooks)
+Renders your .sbg file to a 1-hour WAV file. Use `quick=1` to render at full speed, or a higher number to speed it up for testing.
+
+**Get raw audio as a numpy array:**
+
+```python
 audio = pysbagen.to_array("session.sbg", duration_s=60, quick=100)
 # audio.shape == (2646000, 2), dtype float32
+```
 
-# Play to audio device
+This is handy in Jupyter — plot waveforms, compute RMS, inspect the frequency spectrum, whatever you need. The array is stereo (shape 2), float32, with sample values in the -1 to 1 range.
+
+**Play directly to speakers:**
+
+```python
 pysbagen.play("session.sbg", mix="rain.ogg")
+```
 
-# No .sbg file needed — inline spec
+Streams your session to the default audio device. Requires the `[audio]` extras.
+
+**No .sbg file? No problem — play inline:**
+
+```python
 pysbagen.play_spec("100+7/60 pink/5", duration_s=30)
+```
 
-# Player class for fine-grained control
+Just pass a tone spec directly. Great for quick experiments or testing ideas without creating a file.
+
+**The Player class** gives you fine-grained control:
+
+```python
 player = pysbagen.Player("session.sbg", mix="rain.ogg", quick=100)
 audio = player.to_array(duration_s=60)
+```
 
-# Build a session from a multi-line string
+Configure your session in code, generate segments on demand, render multiple output formats from the same session.
+
+**Build a session from a string:**
+
+```python
 player = pysbagen.Player.from_string("""
 test: pink/40 100+7/60
 0:00 test
@@ -107,188 +165,182 @@ test: pink/40 100+7/60
 player.render("output.wav", duration_s=1800)
 ```
 
+Define your tone sets and timeline in Python, no .sbg file needed.
+
 ---
 
-## SBG File Format
+## The .sbg File Format
 
-SBaGen sequence files are plain-text files with the `.sbg` extension. They have three kinds of lines: comments, tone-set definitions, and time-sequence lines.
+If you want to build custom sessions, .sbg files are where it all comes together. They're plain text — open one in any editor, and you'll see what's happening.
 
-### 1. Comments
+### How .sbg Files Work
+
+A .sbg file has three parts:
+
+1. **Global options** (optional) — flags like `-L 1:00:00` to set a session length
+2. **Tone sets** — named combinations of tones, noise, or background
+3. **Timeline** — when each tone set should play
+
+That's it. Nothing fancy.
+
+### Global Options
+
+Put these at the top of your file, before any tone sets:
 
 ```
-# This is a comment — ignored entirely
-## This is a sequence comment — may be displayed to the user
-```
-
-Lines starting with `#` are ignored. Lines starting with `##` are user-visible comments (displayed in some contexts).
-
-### 2. Command-line Options in Sequence Files
-
-You can embed command-line options directly in a `.sbg` file. That way, running `pysbagen file.sbg` picks them up automatically:
-
-```
--S              # required to enable audio output in sequence mode
--E              # end playback when sequence ends
--Q              # quiet mode
--L 1:00:00      # limit playback to 1 hour
--T 08:00        # override start time to 08:00
+-S              # enable audio output (you'll usually want this)
+-E              # stop when the timeline ends, not at a fixed time limit
+-Q              # quiet mode — less chatter
+-L 1:00:00      # limit to 1 hour
+-T 08:00        # start at 8 AM instead of NOW
 -m rain.ogg     # mix in background audio
 ```
 
-Put these at the top of the file, before any tone-set definitions or time-sequence lines.
+You can also pass these on the command line. Putting them in the file just means you don't have to type them every time.
 
-### 3. Tone-Set Definition Lines
+### Defining Tone Sets
 
-A tone-set assigns a name to one or more simultaneous voices:
+A tone set is a name plus one or more sounds:
 
 ```
-name: <tone-spec> [<tone-spec> ...]
+my-session: 100+7/40 pink/20
 ```
 
-**Tone spec types:**
+So "my-session" is a binaural beat (100 Hz carrier + 7 Hz beat at 40% amplitude) mixed with pink noise at 20%. Name it whatever you want.
 
-| Spec | Description |
-|------|-------------|
-| `-` | Silence (off) |
-| `pink/amp` | Pink noise at amplitude `amp` |
-| `mix/amp` | Background audio mix at amplitude `amp` |
-| `carrier±beat/amp` | Binaural beat: carrier Hz ± beat/2 Hz per channel |
-| `carrier/amp` | Binaural tone at carrier Hz (no beat) |
-| `bell+freq/amp` | Bell tone — short attack, long decay |
-| `spin:width+freq/amp` | Spinning tone — stereo rotation at `freq` Hz, `width` controls spread |
+The building blocks you can mix together:
 
-**Amplitude rules:**
+| Building block | What it is |
+|----------------|------------|
+| `-` | Silence |
+| `pink/30` | Pink noise at 30% |
+| `mix/80` | Background audio (from `-m`) at 80% |
+| `100+7/40` | Binaural beat: 100 Hz carrier, 7 Hz beat |
+| `100/40` | Plain tone at 100 Hz (no beat) |
+| `bell+440/30` | Bell tone at 440 Hz |
+| `spin:0.5+3/30` | Spinning tone, 0.5 width, 3 Hz rotation |
 
-- Amplitudes are integers 0–100 (percentage of full scale)
-- The total amplitude across all tone specs in a set shouldn't exceed 100
-- Up to 16 simultaneous channels are supported
+**A few rules:**
+
+- Amplitudes are 0–100 (percentage of full scale)
+- Keep the total under 100 to avoid clipping
+- You can layer up to 16 sounds in one set
 
 **Examples:**
 
 ```
-# Simple binaural beat at 100 Hz carrier, 7 Hz beat, 60% amplitude
+# Simple binaural
 alpha: 100+7/60
 
-# Binaural + pink noise
-alpha_with_noise: 100+7/40 pink/20
+# Binaural plus pink noise
+deep: 100+6/40 pink/20
 
-# Multiple binaurals + pink
+# Multiple binaurals with noise
 complex: 100+7/30 200+4/20 pink/15
 
-# Silence
+# Turn everything off
 off: -
-
-# Background mix + binaural
-session: mix/80 100+7/20
 ```
 
-### 4. Time-Sequence Lines
+### The Timeline
 
-Time-sequence lines schedule tone-set transitions:
+Now tell PySBaGen when each tone set should play:
 
 ```
-<time-spec> [fade-mode] <tone-set-name> [->]
+0:00    alpha
+0:30    off
 ```
 
-**Time spec formats:**
+The format is `time [fade-mode] tone-set-name`. The time can be absolute (`08:00`), relative (`+0:15` means 15 minutes after the previous entry), or anchored to NOW (`NOW+0:30`).
 
-| Format | Description |
-|--------|-------------|
-| `hh:mm` | Absolute time of day |
-| `hh:mm:ss` | Absolute time of day (with seconds) |
-| `NOW` | Current time when playback starts |
-| `NOW+hh:mm` | Current time plus offset |
-| `+hh:mm` | Relative offset from previous event |
-| `+hh:mm:ss` | Relative offset with seconds |
+**Fade modes** control how transitions happen:
 
-**Fade modes** (placed between time spec and tone-set name):
+| Mode | What happens |
+|------|--------------|
+| `--` (default) | Smooth crossfade between sets |
+| `<>` | Hard cut — instant switch |
+| `==` | Crossfade (similar to default, phrased differently) |
+| `->` | Slide — the previous set gradually becomes the next one |
 
-| Mode | Description |
-|------|-------------|
-| `--` | Smooth fade (default) — linear interpolation between the two tone-sets |
-| `<>` | Hard break — instant switch at the specified time |
-| `==` | Cross/slide — cross-fade from the previous tone-set |
-
-**The `->` continuation marker:**
-
-Appending `->` to a line means the previous tone-set slides over the full period leading up to this time, reaching the new tone-set only at the stated time:
+The `->` slide mode is especially nice for long transitions:
 
 ```
 0:00 alpha
 1:00 -> theta
 ```
 
-This slides from `alpha` to `theta` over the full 60-minute period.
+This slides from alpha to theta over the full hour, so by 1:00 you've arrived at theta.
 
-**Examples:**
+**A few timeline examples:**
 
 ```
-# Simple two-step session
+# Simple
 0:00 alpha
 0:30 off
 
-# With relative times
+# Relative times
 0:00 relax
 +0:15 deep
 +0:30 off
 
-# With fade modes
-0:00 <> bells       # hard cut to bells
-0:01 -- alpha       # smooth fade to alpha
-0:30 == theta       # cross-fade to theta
+# Hard cuts and fades
+0:00 <> bells          # hard cut to bells
+0:01 -- alpha        # fade in alpha over a minute
+0:30 == theta        # crossfade to theta
 
-# Absolute times (scheduled session)
+# Absolute times for a scheduled day
 08:00 wake
 08:10 alert
 22:00 sleep
 ```
 
-### 5. Block Definitions
+### Reusable Blocks
 
-You can define a named block of time-sequence lines for reuse:
+If you find yourself writing the same timeline pattern over and over, define a block:
 
 ```
-block-name: {
-    0:00 alpha
-    +0:15 theta
-    +0:30 off
+morning-routine: {
+    0:00 relax
+    +0:15 alpha
+    +0:30 theta
+    +1:00 off
 }
 ```
 
-Then invoke it from a time-sequence line:
+Then invoke it:
 
 ```
-0:00 block-name
+0:00 morning-routine
 ```
 
-Blocks expand in-place at the time they're invoked and can contain any valid time-sequence lines.
+The block expands wherever you invoke it.
 
-### 6. Multiple Sequence Files
+### Putting Multiple Files Together
 
-You can pass more than one `.sbg` file on the command line — they're merged into a single sequence:
+You can pass more than one .sbg file on the command line:
 
 ```bash
 pysbagen -S tone-sets.sbg my-session.sbg
 ```
 
-This is handy for keeping shared tone-set and block definitions in a separate file and reusing them across multiple sessions. Just note that two fully independent sessions stacked together generally won't work as expected unless they were designed to complement each other.
+Keep your tone set definitions in one file, your timeline in another. This is handy for building a library of sounds you reuse across different sessions.
 
-### 7. Full Working Example
+### A Complete Example
 
 ```
-## My Meditation Session
+## My Morning Meditation
 -S
 -L 1:00:00
 
 # Tone sets
 bells:   100+7/5
 relax:   100+10/40 pink/20
-alpha:   100+10/40 pink/15
-theta:   100+6/40  pink/15
-deep:    100+4/40  pink/15
-out:     -
+alpha:  100+10/40 pink/15
+theta:  100+6/40  pink/15
+deep:   100+4/40  pink/15
+out:    -
 
-# Session timeline
+# Timeline
 NOW        <> bells
 NOW+0:00   -- relax
 NOW+0:10   -- alpha
@@ -298,40 +350,46 @@ NOW+0:55   -- alpha
 NOW+1:00   <> out
 ```
 
+Reads like a story, isn't it? That's the idea.
+
 ---
 
 ## CLI Reference
 
-### Usage
+PySBaGen's command line interface gives you direct access to everything the library can do.
+
+**Basic usage:**
 
 ```
 pysbagen [options] [sequence_file]
 ```
 
-### Options
+**Most-used options:**
 
-| Flag | Description |
+| Flag | What it does |
 |------|-------------|
 | `-Q` | Quiet mode — suppress informational output |
-| `-S` | Enable audio output / start from sequence beginning (required in most modes) |
-| `-E` | End playback when the sequence ends (not at a fixed `-L` limit) |
-| `-T hh:mm` | Override the start time (default: current clock time) |
-| `-L mm:ss` or `-L hh:mm:ss` | Limit playback to specified duration |
-| `-r RATE` | Sample rate in Hz (default: 44100) |
-| `-o FILE` | Write output to `FILE` instead of stdout |
-| `-O` | Output raw audio to stdout (for piping) |
-| `-W` | Write WAV header — enables WAV file output (use with `-o` or `-O`) |
-| `-m FILE` | Mix background audio from `FILE` (OGG/WAV/MP3) |
-| `-q MULT` | Quick mode — run at `MULT`× normal speed (useful for testing) |
-| `-D` | Debug/display mode — print sequence information without playing |
-| `-i SPECS` | Immediate mode — play the given tone spec string without a `.sbg` file |
-| `-p SEQUENCE` | Play a predefined sequence by name |
+| `-S` | Enable audio output (required unless you're just displaying sequence info) |
+| `-E` | End playback when the sequence ends, not at a fixed time limit |
+| `-T hh:mm` | Override the start time — defaults to current clock time |
+| `-L mm:ss` or `-L hh:mm:ss` | Limit playback to a specific duration |
+| `-r RATE` | Set sample rate (default: 44100 Hz) |
+| `-o FILE` | Write output to a file instead of stdout |
+| `-O` | Output raw audio to stdout (for piping to other tools) |
+| `-W` | Write a WAV header — needed when outputting .wav files |
+| `-m FILE` | Mix in a background audio file (OGG, WAV, or MP3) |
+| `-q MULT` | Quick mode — render at MULT× speed (useful for previews) |
+| `-D` | Debug mode — show sequence info without playing anything |
+| `-i SPECS` | Immediate mode — play a tone spec directly, no .sbg file needed |
+| `-p SEQUENCE` | Play a built-in preset (alpha, theta, drop, slide, etc.) |
+
+**The `-S` flag** is the key one to remember. Without it, PySBaGen parses your .sbg file and shows you what it would play, but doesn't produce any audio. Add `-S` and you're in business.
 
 ### Subcommands
 
 #### `make-loopable`
 
-Finds optimal loop points in a background audio file and writes a new OGG with the `SBAGEN_LOOPER` tag embedded.
+This tool finds the best loop points in a background audio file and writes a new OGG with the loop info embedded as a tag. When PySBaGen plays this file, it uses the tag to create a clean, click-free loop.
 
 ```
 pysbagen make-loopable <input> [options]
@@ -339,16 +397,18 @@ pysbagen make-loopable <input> [options]
 
 | Option | Description |
 |--------|-------------|
-| `--min-loop S` | Minimum loop duration in seconds (default: 20) |
-| `--max-loop S` | Maximum loop duration in seconds (default: 90) |
-| `--fade S` | Cross-fade duration at loop point in seconds (default: 2.0) |
-| `--type TYPE` | Override detected audio type (see types below) |
-| `-o OUTPUT` | Output file path (default: `<input>-loop.ogg`) |
-| `--preview` | Print top candidates and tag but do not write output file |
+| `--min-loop S` | Smallest loop duration to consider (default: 20 seconds) |
+| `--max-loop S` | Largest loop duration to consider (default: 90 seconds) |
+| `--fade S` | Cross-fade duration at the loop boundary (default: 2 seconds) |
+| `--type TYPE` | Force a specific audio type if detection gets it wrong |
+| `-o OUTPUT` | Where to write the output file (default: `<input>-loop.ogg`) |
+| `--preview` | Show candidates without writing anything |
 
 Audio types: `nature_noise`, `broadband_noise`, `music_rhythmic`, `music_tonal`, `ambient`
 
-Example output:
+The tool analyzes your audio, detects what kind of sound it is (rain vs. music vs. white noise, etc.), then searches for loop points that match the natural periodicity of the sound. For rain, that's the period between rainfall bursts; for music, it's the measure or phrase length.
+
+Output looks like this:
 
 ```
 Analysing background.ogg (577s, 48000Hz)...
@@ -363,9 +423,11 @@ Tag: SBAGEN_LOOPER=d28.851 s49.200 f2.000
 Exporting background-loop.ogg...
 ```
 
+Lower scores are better — the algorithm is looking for minimal spectral discontinuity at the loop boundary.
+
 #### `analyze-bg`
 
-Analyses a background audio file and proposes amplitude levels for use in a `.sbg` file.
+This tool examines a background audio file and tells you how loud it is, what kind of sound it is, and proposes amplitude levels for mixing it with binaural beats and pink noise.
 
 ```
 pysbagen analyze-bg <background> [options]
@@ -373,12 +435,12 @@ pysbagen analyze-bg <background> [options]
 
 | Option | Description |
 |--------|-------------|
-| `--carriers HZ,...` | Comma-separated carrier frequencies to include in proposal (e.g. `100,200`) |
-| `--sbg FILE` | Reference `.sbg` file to patch |
-| `--apply` | Apply the proposal to the `.sbg` file in place |
-| `-o OUTPUT` | Output path for patched `.sbg` file |
+| `--carriers HZ,...` | Carrier frequencies you'll be using (for binaural amplitude calculation) |
+| `--sbg FILE` | A .sbg file to patch with the proposed levels |
+| `--apply` | Apply the proposal directly to the .sbg file |
+| `-o OUTPUT` | Where to write a patched .sbg file |
 
-Example output:
+Output gives you RMS and peak levels in dBFS (decibels relative to full scale), the spectral centroid (roughly, the "center of gravity" of the frequency content), and proposed amplitudes:
 
 ```
 Background: rain.ogg
@@ -398,9 +460,11 @@ Background: nature_noise  RMS=-28.4 dBFS  centroid=320 Hz
   binaural/2.4: entrainment (-34 dB below mix)
 ```
 
+The tool aims for a rough balance: the background sits at -12 dBFS (loud but not dominant), pink noise sits 26 dB below the mix (a spectral "gap filler"), and each binaural voice sits another 8 dB below that. These aren't hard rules — adjust to taste.
+
 #### `apply-bg-levels`
 
-Patches an existing `.sbg` file with amplitude levels derived from a background audio file.
+Takes the proposals from `analyze-bg` and applies them to an existing .sbg file.
 
 ```
 pysbagen apply-bg-levels <background> <sbg-file> [options]
@@ -408,111 +472,111 @@ pysbagen apply-bg-levels <background> <sbg-file> [options]
 
 | Option | Description |
 |--------|-------------|
-| `-o OUTPUT` | Output path (default: overwrites input `.sbg`) |
-| `--carriers HZ,...` | Carrier frequencies to use for binaural amplitude estimation |
+| `-o OUTPUT` | Where to write the patched file (default: overwrites input) |
+| `--carriers HZ,...` | Carrier frequencies for binaural amplitude calculation |
 
 ---
 
-## Predefined Sequences (`-p`)
+## Predefined Sequences
+
+PySBaGen ships with several built-in sequences for common brainwave entrainment scenarios. Use `-p` to invoke them.
 
 ### Brainwave Presets
 
-| Name | Carrier (Hz) | Beat (Hz) | State |
-|------|-------------|-----------|-------|
-| `delta` | 100 | 2 | Deep sleep |
-| `theta` | 100 | 6 | Drowsy / meditation |
-| `alpha` | 100 | 10 | Relaxed / eyes closed |
-| `salpha` | 100 | 8 | Slow alpha |
-| `beta` | 100 | 20 | Alert / focused |
-| `sbeta` | 100 | 15 | Slow beta |
-| `gamma` | 100 | 40 | High focus |
-| `epsilon` | 100 | 0.5 | Very deep |
-| `lambda` | 100 | 100 | Very high |
-| `midline` | 100 | 12 | Midline |
+These are the classic brainwave frequencies — each has a standard carrier (100 Hz) and beat frequency that corresponds to a particular mental state:
 
-### Drop Sequence
+| Name | Carrier (Hz) | Beat (Hz) | Mental state |
+|------|-------------|-----------|--------------|
+| `delta` | 100 | 2 | Deep, dreamless sleep |
+| `theta` | 100 | 6 | Drowsy, meditative |
+| `alpha` | 100 | 10 | Relaxed, eyes-closed |
+| `salpha` | 100 | 8 | Slower alpha, deeper relaxation |
+| `beta` | 100 | 20 | Alert, focused |
+| `sbeta` | 100 | 15 | Slower beta, calm focus |
+| `gamma` | 100 | 40 | High concentration |
+| `epsilon` | 100 | 0.5 | Very deep, beyond delta |
+| `lambda` | 100 | 100 | Very high, expanded awareness |
+| `midline` | 100 | 12 | Middle ground between alpha and beta |
 
-The `drop` preset gradually reduces the beat frequency over time to guide you into a deeper state.
+Just run `pysbagen -p alpha -L 0:30` and you've got a 30-minute alpha session. No .sbg file needed.
+
+### The Drop Sequence
+
+This is one of SBaGen's most popular features. Instead of holding a steady beat frequency, the "drop" sequence starts at one frequency and gradually slides down to a lower one — perfect for guiding yourself from wakefulness into deep relaxation or sleep.
+
+The basic syntax is `drop` followed by a depth code:
 
 ```
 pysbagen -p drop LLx[m][s][+][^][/amp]
 ```
 
-**Drop depth letters (LL):**
+**Depth codes** map to target frequencies:
 
-| Letter | Target frequency (Hz) |
-|--------|----------------------|
-| `a` | 20 |
-| `b` | 15 |
-| `c` | 12 |
-| `d` | 10 |
-| `e` | 8 |
-| `f` | 6 |
-| `g` | 5 |
-| `h` | 4 |
-| `i` | 3 |
-| `j` | 2 |
-| `k` | 1 |
-| `l` | 0.5 |
+| Code | Beats down to... |
+|------|------------------|
+| `a` | 20 Hz |
+| `b` | 15 Hz |
+| `c` | 12 Hz |
+| `d` | 10 Hz |
+| `e` | 8 Hz |
+| `f` | 6 Hz (theta) |
+| `g` | 5 Hz |
+| `h` | 4 Hz |
+| `i` | 3 Hz |
+| `j` | 2 Hz (delta) |
+| `k` | 1 Hz |
+| `l` | 0.5 Hz (epsilon) |
 
-**Modifiers:**
+So `drop f` would start at 20 Hz and gradually drop to 6 Hz over the session. `drop j` drops all the way to 2 Hz — good for sleep.
 
-| Modifier | Description |
-|----------|-------------|
-| `m` | Add pink noise mix |
-| `s` | Add slow shimmer |
-| `+` | Start from current time (`NOW`) rather than a fixed clock time |
-| `^` | Add wakeup sequence at end |
-| `/amp` | Override amplitude (default: 60) |
+**Modifiers** add extra features:
 
-**Custom timing with `t<drop>,<hold>,<wake>` format:**
+| Code | What it does |
+|------|--------------|
+| `m` | Mix in pink noise at low amplitude |
+| `s` | Add a subtle "shimmer" — slow amplitude variation |
+| `+` | Start at current time instead of a fixed clock time |
+| `^` | Add a wake-up sequence at the end (ramp back up) |
+| `/amp` | Set the amplitude (default: 60) |
 
-```bash
-pysbagen -p drop t30,60,5 ef
-```
+Example: `pysbagen -p drop efm+^ -L 0:45` drops from 8 Hz down to 6 Hz (theta), adds pink noise, starts NOW, and includes a wake-up at the end. Total 45 minutes.
 
-This sets the drop phase to 30 minutes, hold phase to 60 minutes, and wakeup to 5 minutes.
+You can also customize the timing: `pysbagen -p drop t30,60,5 ef` means "drop for 30 minutes, hold for 60 minutes, wake up over 5 minutes."
 
-**Examples:**
+### The Slide Sequence
 
-```bash
-# Drop to theta (f = 6 Hz), with noise, starting now, with wakeup
-pysbagen -p drop efm+^ -L 0:45
-
-# Drop to delta (j = 2 Hz), slide mode, continuous (no hold/wake)
-pysbagen -p drop djs+ -L 8:00:00 -W -o sleep.wav
-```
-
-### Slide Sequence
-
-Sweeps from one beat frequency to another smoothly:
+If drop isn't quite what you need, slide gives you more control — you pick the start and end frequencies, and PySBaGen sweeps smoothly between them.
 
 ```
 pysbagen -p slide [t<duration_min>] carrier±beat/amp
 ```
 
-Example:
-
-```bash
-pysbagen -p slide t20 100+10/60
-```
+Example: `pysbagen -p slide t20 100+10/60` starts at 10 Hz beat and slides to 20 Hz over 20 minutes.
 
 ---
 
 ## Audio Analysis Tools — Python API
 
-### Classify a Background File
+Beyond generating tones, PySBaGen includes tools for analyzing and preparing your background audio files.
+
+### Classifying a File
+
+What kind of audio is it? Is it periodic? Where's the energy? Use `classify_file` to find out:
 
 ```python
 from pysbagen.analysis.audio_type import classify_file
 
 profile = classify_file("background.ogg")
-print(profile.audio_type)             # AudioType.NATURE_NOISE
-print(profile.rms_dbfs)               # -33.0
-print(profile.spectral_centroid_hz)   # 420.0
+print(profile.audio_type)               # AudioType.NATURE_NOISE
+print(profile.rms_dbfs)                 # -33.0
+print(profile.spectral_centroid_hz)      # 420.0
 ```
 
-### Propose Balanced Amplitudes
+The classifier recognizes five types: `nature_noise` (rain, wind, water), `broadband_noise` (static, hiss), `rhythmic_music` (drums, beat), `tonal_music` (instruments, melodic), and `ambient` (drone, texture). Knowing the type helps PySBaGen pick better loop points and suggests appropriate mixing levels.
+
+### Proposing Balanced Amplitudes
+
+The `analyze_background` function examines your audio file and tells you what amplitude levels to use in your .sbg file:
 
 ```python
 import pysbagen
@@ -524,7 +588,11 @@ print(proposal)
 # binaural/2.4   (apply to each binaural voice, e.g. 100+4/2.4)
 ```
 
-### Apply to a .sbg File
+It calculates the RMS level, peak level, spectral centroid, and proposes mix amplitudes that place the background at a sensible level relative to your tones.
+
+### Applying to a .sbg File
+
+Once you've got a proposal, apply it directly to a .sbg file:
 
 ```python
 import pysbagen
@@ -533,32 +601,30 @@ proposal = pysbagen.analyze_background("rain.ogg", carriers=[100.0])
 pysbagen.apply_to_sbg("session.sbg", proposal, "session-adjusted.sbg")
 ```
 
-Or in one step from the CLI:
-
-```bash
-pysbagen apply-bg-levels rain.ogg session.sbg -o session-adjusted.sbg --carriers 100,200
-```
+Or use the CLI: `pysbagen apply-bg-levels rain.ogg session.sbg -o session-adjusted.sbg`
 
 ---
 
-## Make-Loopable Tool
+## Making Audio Loopable
 
-### Python API
+If you've got a background audio file and you want it to play seamlessly in a long session, the `make_loopable` tool finds the best loop points and tags the file so PySBaGen knows how to handle it.
+
+**Python API:**
 
 ```python
 from pysbagen.analysis.looper import find_loop_points, make_loopable
 
-# Analyse only — returns sorted list of LoopCandidate objects
+# Just analyse — see what the tool suggests
 candidates = find_loop_points("background.ogg", min_loop_s=20, max_loop_s=90)
 for c in candidates[:3]:
     print(f"start={c.start_s:.1f}s  dur={c.duration_s:.1f}s  score={c.score:.3f}")
     print(f"  tag: SBAGEN_LOOPER={c.tag(2.0)}")
 
-# Analyse + write tagged OGG
+# Analyse and write a tagged OGG file
 make_loopable("background.ogg", "background-loop.ogg", min_loop_s=20, fade_s=2)
 ```
 
-### CLI
+**CLI:**
 
 ```bash
 pysbagen make-loopable background.ogg \
@@ -567,52 +633,48 @@ pysbagen make-loopable background.ogg \
     --preview
 ```
 
+The tool looks for points where the audio naturally "matches up" — where the spectral content at the end is similar to the content at the start. For rain, that's where the rain intensity pattern repeats; for music, it's the start of a measure or phrase. It applies a cross-fade at both boundaries so there's no click when the loop restarts.
+
 ---
 
 ## Technical Notes
 
-### Pink Noise Algorithm
+Justfication for the curious — here's how PySBaGen works under the hood.
 
-PySBaGen's pink noise is an exact port of the C `noise2()` function:
+### Pink Noise
 
-- 9 independent random bands, each contributing to a different frequency range
-- Adjacent band values are linearly interpolated to reduce spectral artefacts
-- Counter wraps using int32 overflow semantics (Python emulates this explicitly)
-- Resulting spectral slope: approximately -3 dB/octave (true pink noise)
+PySBaGen's pink noise is an exact port of the original C algorithm (`noise2()`). It generates nine independent random "bands," each covering a different frequency range. The bands are linearly interpolated to smooth out transitions, and — here's the key — the internal counter wraps using int32 overflow semantics, which creates that characteristic -3 dB/octave spectral slope that distinguishes pink noise from white noise.
 
-### Amplitude Scale
+Why nine bands? Paul Kellet's original algorithm, which SBaGen borrowed, found that nine bands gave you full coverage from 20 Hz up to 20 kHz with minimal artefacts. That's what PySBaGen uses.
 
-- `.sbg` files use 0–100 as percentage of full scale
-- Internally, amplitudes are mapped to 0–4096
-- The sum of all amplitudes in a single tone-set should not exceed 100 to avoid clipping
-- The `mix/` amplitude is relative to the background file's own level; values above 100 are permitted to boost a quiet background
+### Amplitude
 
-### SBAGEN_LOOPER Tag Format
+In .sbg files, amplitudes are 0–100 (percentage of full scale). Internally, PySBaGen maps these to 0–4096 for integer processing. The rule of thumb is just to keep the total amplitude under 100 to avoid clipping.
 
-Tags are stored as OGG Vorbis comment metadata under the key `SBAGEN_LOOPER`:
+One exception: `mix/` amplitudes are relative to the background file's own level, so values above 100 are allowed. This is useful when your background recording is quieter than you'd like — boost it with `mix/120`, `mix/150`, whatever works.
 
-```
-SBAGEN_LOOPER=d{start_s} s{duration_s} f{fade_s}
-```
+### The SBAGEN_LOOPER Tag
 
-- `d` — start of the loop segment in seconds from the beginning of the file
-- `s` — duration of the loop segment in seconds
-- `f` — cross-fade duration in seconds applied at the loop boundary
-
-Example:
+When you run `make-loopable`, PySBaGen embeds the loop information in the OGG file's Vorbis comments:
 
 ```
 SBAGEN_LOOPER=d28.851 s49.200 f2.000
 ```
 
+- `d` = start position (seconds from the file beginning)
+- `s` = segment duration
+- `f` = cross-fade duration at both ends
+
+PySBaGen reads this tag when loading the file and uses it to construct a seamless loop — the cross-fade at each end softens the transition so there's no click.
+
 ### Sample Rate
 
-The default sample rate is 44100 Hz, which is sufficient for all carrier frequencies up to 22 kHz. Use `-r RATE` to override (e.g. `-r 48000` for broadcast compatibility).
+Default is 44100 Hz, which covers the full audible range comfortably (up to 22 kHz is more than most speakers can reproduce). If you need broadcast-standard files, override with `-r 48000`.
 
 ---
 
 ## License
 
-GNU General Public License v2
+PySBaGen is available under the **GNU General Public License v2**.
 
-Based on SBaGen by Jim Peters &lt;jim@uazu.net&gt;
+It's a faithful Python port of the original SBaGen by Jim Peters, who created the C program that PySBaGen mimics. If you've used SBaGen before, PySBaGen should feel familiar — same file format, same algorithm, same ideas.

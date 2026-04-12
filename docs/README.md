@@ -1,77 +1,92 @@
 # PySBaGen Documentation
 
-## Contents
+Start here if you're new to PySBaGen. This page points you to the right docs and gives you a taste of what's possible.
 
-### Getting Started
-- [Tutorial: Getting Started](tutorials/getting-started.md) - Quick introduction to PySBaGen
+---
 
-### User Guide
-- [Voice Types Reference](user-guide/voices.md) - Complete guide to all 8 voice types
-- [CLI Reference](user-guide/cli.md) - Full command-line interface documentation
+## What Do You Want to Do?
 
-### API Reference
-- [Python API Reference](api/reference.md) - Complete Python API documentation
+**Play something right now** → run a preset from the CLI
 
-## Quick Links
+```bash
+pysbagen -p alpha
+```
 
-| Topic | Description |
-|--------|-------------|
-| [Voices](user-guide/voices.md) | Binaural, pink noise, bell, spin, mix |
-| [CLI](user-guide/cli.md) | Command-line options |
-| [API](api/reference.md) | Python classes and methods |
+**Build a custom session** → read the [Getting Started](tutorials/getting-started.md) tutorial
+
+**Learn about voice types** → check the [Voice Types Reference](user-guide/voices.md)
+
+**Deep dive on the CLI** → see the [CLI Reference](user-guide/cli.md)
+
+**Python API details** → browse the [Python API Reference](api/reference.md)
+
+---
 
 ## Quick Examples
 
-### CLI
+### From the CLI
 
 ```bash
-# Play alpha state
-pysbagen -p alpha
+# Play alpha state for 30 seconds
+pysbagen -p alpha -L 0:30
 
-# Generate 30 min session
+# Render a 30-minute theta session to WAV
 pysbagen -p theta -L 0:30 -W -o session.wav
 
-# Sleep drop
+# Sleep drop — 8 hours of decreasing frequency
 pysbagen -p drop 02a -L 8:00:00 -W -o sleep.wav
 ```
 
-### Python API
+### From Python
 
 ```python
-from pysbagen import Sequence, Timeline, Voice, Period
-from pysbagen.clock import FixedClock
-from pysbagen.output import WavOutput
+import pysbagen
 
-# Create binaural beat
-voice = Voice.binaural(carrier=200, beat=10, amp_percent=100)
-period = Period(start_time=0, end_time=600000, v0=[voice], v1=[voice])
+# Render to a numpy array (great for Jupyter)
+audio = pysbagen.to_array("session.sbg", duration_s=300, quick=100)
+# audio.shape == (1323000, 2) — float32, stereo
 
-# Generate audio
-sequence = Sequence(periods=[period])
-timeline = Timeline(sequence, FixedClock(0))
-output = WavOutput("session.wav", 44100)
-timeline.play(output, duration_ms=600000)
+# Or directly to a file
+pysbagen.render("session.sbg", "output.wav", duration_s=3600)
+
+# Build a session in code
+player = pysbagen.Player.from_string("""
+relax: 100+10/40 pink/20
+0:00 relax
+0:30 off
+""")
+player.render("quick.wav", duration_s=1800)
 ```
 
-## Voice Types
+---
 
-| Type | Description |
-|------|-------------|
+## The Voice Types
+
+PySBaGen gives you eight building blocks to work with:
+
+| Type | What it does |
+|------|---------------|
 | OFF | Silence |
-| BINAURAL | Binaural beat tone |
-| PINK_NOISE | Pink noise |
-| BELL | Decaying sine wave |
-| SPIN | Spinning pink noise |
-| MIX | External audio mix |
-| MIX_SPIN | Mix with spin |
-| MIX_BEAT | Mix with beat |
+| BINAURAL | Two tones, one per ear — your brain hears the difference as a beat |
+| PINK_NOISE | That warm, rain-like sound with natural spectral rolloff |
+| BELL | A short tone that rings and fades — good for cues |
+| SPIN | Pink noise that pans left-to-right in stereo |
+| MIX | Your background audio (from `-m`) |
+| MIX_SPIN | Background + spin effect |
+| MIX_BEAT | Background + binaural overlay |
 
-## Brainwave Presets
+---
 
-| Preset | Frequency | Effect |
-|--------|-----------|--------|
-| delta | 2 Hz | Deep sleep |
-| theta | 6 Hz | Meditation |
-| alpha | 10 Hz | Relaxation |
-| beta | 18 Hz | Focus |
-| gamma | 40 Hz | Peak cognition |
+## The Brainwave Presets
+
+All presets use a 100 Hz carrier — that's the standard. The beat frequency is what matters:
+
+| Preset | Beat | When to use it |
+|--------|------|----------------|
+| delta | 2 Hz | Deep, dreamless sleep |
+| theta | 6 Hz | Drowsy, meditative |
+| alpha | 10 Hz | Relaxed, eyes-closed |
+| beta | 18 Hz | Alert, focused |
+| gamma | 40 Hz |Peak cognition |
+
+Try one: `pysbagen -p theta -L 0:30`

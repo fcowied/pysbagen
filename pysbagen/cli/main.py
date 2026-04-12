@@ -36,7 +36,11 @@ def _cmd_analyze_bg(args: argparse.Namespace) -> int:
             return 1
 
     try:
-        proposal = analyze_background(args.background, carriers=carriers)
+        proposal = analyze_background(
+            args.background,
+            carriers=carriers,
+            binaural_margin_db=args.binaural_margin,
+        )
     except Exception as e:
         print(f"Error: {e}", file=sys.stderr)
         return 1
@@ -63,7 +67,10 @@ def _parse_analyze_bg(argv: List[str]) -> argparse.Namespace:
     )
     p.add_argument("background", help="Background audio file (OGG/WAV/MP3)")
     p.add_argument("--carriers", default=None, metavar="HZ,...",
-                   help="Comma-separated carrier frequencies for masking check, e.g. 100,200,400")
+                   help="Comma-separated carrier frequencies, e.g. 100,200,400")
+    p.add_argument("--binaural-margin", type=float, default=12.0, metavar="DB",
+                   help="dB above noise floor for binaural audibility (default: 12). "
+                        "Increase if binaurals get lost in the background.")
     p.add_argument("--sbg", default=None, metavar="FILE",
                    help="Optional .sbg file to update with suggested amplitudes")
     p.add_argument("--apply", action="store_true",
@@ -90,7 +97,11 @@ def _cmd_apply_bg_levels(args: argparse.Namespace) -> int:
             return 1
 
     try:
-        proposal = analyze_background(args.background, carriers=carriers)
+        proposal = analyze_background(
+            args.background,
+            carriers=carriers,
+            binaural_margin_db=args.binaural_margin,
+        )
         print(str(proposal))
         print()
         apply_to_sbg(args.sbg, proposal, output_path=args.output, verbose=True)
@@ -110,7 +121,10 @@ def _parse_apply_bg_levels(argv: List[str]) -> argparse.Namespace:
     p.add_argument("-o", "--output", default=None,
                    help="Output .sbg path (default: overwrite input .sbg)")
     p.add_argument("--carriers", default=None, metavar="HZ,...",
-                   help="Comma-separated binaural carrier frequencies for masking check")
+                   help="Comma-separated binaural carrier frequencies, e.g. 100,200,400")
+    p.add_argument("--binaural-margin", type=float, default=12.0, metavar="DB",
+                   help="dB above noise floor for binaural audibility (default: 12). "
+                        "Increase if binaurals get lost in the background.")
     return p.parse_args(argv)
 
 

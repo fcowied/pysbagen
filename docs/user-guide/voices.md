@@ -1,19 +1,19 @@
 # Voice Types Reference
 
-PySBaGen supports 8 different voice types, each producing distinct audio effects. Understanding these types is essential for creating effective binaural beat sessions.
+PySBaGen gives you eight building blocks — different ways to make sound. Here's what each one does and when you'd use it.
 
-## Voice Type Overview
+## The Eight Voice Types
 
-| Type | Name | Description |
-|------|------|-------------|
-| 0 | OFF | Silence |
-| 1 | BINAURAL | Binaural beat tone |
-| 2 | PINK_NOISE | Pink noise |
-| 3 | BELL | Decaying sine wave |
-| 4 | SPIN | Spinning pink noise |
-| 5 | MIX | External audio mix |
-| 6 | MIX_SPIN | Mix with spin |
-| 7 | MIX_BEAT | Mix with beat |
+| Type | What it does |
+|------|-------------|
+| OFF | Silence |
+| BINAURAL | Two tones, one per ear — your brain hears the difference as a beat |
+| PINK_NOISE | That warm, rain-like sound with natural spectral rolloff |
+| BELL | A tone that rings and fades — good for cues |
+| SPIN | Pink noise that pans left-to-right in stereo |
+| MIX | Your background audio (from `-m`) |
+| MIX_SPIN | Background + spin effect |
+| MIX_BEAT | Background + binaural overlay | |
 
 ## OFF (Type 0)
 

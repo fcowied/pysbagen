@@ -1,6 +1,6 @@
 # CLI Reference
 
-Everything you can do with PySBaGen from the command line, in one place.
+Here's everything you can do from the command line.
 
 ---
 
@@ -10,32 +10,34 @@ Everything you can do with PySBaGen from the command line, in one place.
 pysbagen [options] [sequence_file ...]
 ```
 
-You can pass more than one `.sbg` file — they're merged into a single sequence. Useful for keeping shared tone-set definitions in a separate file:
+You can pass multiple `.sbg` files — they'll be merged into one sequence:
 
 ```bash
 pysbagen -S tone-sets.sbg my-session.sbg
 ```
 
+Useful when you've got shared tone-set definitions in one file.
+
 ---
 
-## All Options
+## The Options
 
-| Flag | Description |
+| Flag | What it does |
 |------|-------------|
-| `-Q` | Quiet mode — suppress informational output |
-| `-S` | Enable audio output / start from sequence beginning |
-| `-E` | End playback when the sequence ends |
-| `-T hh:mm` | Override the start time |
-| `-L mm:ss` or `-L hh:mm:ss` | Limit playback to specified duration |
-| `-r RATE` | Sample rate in Hz (default: 44100) |
-| `-o FILE` | Write output to `FILE` |
+| `-Q` | Quiet mode — suppress all output except errors |
+| `-S` | Enable audio output (start from sequence beginning) |
+| `-E` | End when the sequence ends, not at a fixed time |
+| `-T hh:mm` | Pretend it's a different clock time |
+| `-L mm:ss` or `-L hh:mm:ss` | Limit playback duration |
+| `-r RATE` | Sample rate (default: 44100 Hz) |
+| `-o FILE` | Write output to FILE |
 | `-O` | Output raw audio to stdout |
-| `-W` | Write WAV header |
-| `-m FILE` | Mix background audio from `FILE` |
-| `-q MULT` | Quick mode — run at `MULT`× speed |
-| `-D` | Display sequence without playing |
-| `-i SPECS` | Immediate mode — play tone spec directly |
-| `-p SEQUENCE` | Play a predefined sequence |
+| `-W` | Write a WAV header |
+| `-m FILE` | Mix in background audio (OGG, WAV, or MP3) |
+| `-q MULT` | Quick mode — compress time by MULT |
+| `-D` | Display sequence info without playing |
+| `-i SPECS` | Immediate mode — play a spec without a file |
+| `-p SEQUENCE` | Play a built-in preset |
 
 ---
 

@@ -145,9 +145,9 @@ def _classify(
 
     Decision tree (order matters):
 
-    1. Very flat spectrum (flatness > 0.30) → broadband_noise
-       Exception: if strong periodicity present, still call it nature_noise
-       (e.g. a rhythmic fan or a very uniform rain track)
+    1. Flat spectrum (flatness > 0.30), no periodicity:
+       flatness > 0.55 or centroid < 500 Hz → broadband_noise (AC, fan, white noise)
+       otherwise → nature_noise (rain, river: flat but mid/high centroid)
 
     2. Strong periodicity (strength > 0.15) AND period < 8s:
        centroid < 1500 Hz  → nature_noise   (ocean, rain: energy in lows)
@@ -161,9 +161,15 @@ def _classify(
     """
     has_periodicity = (period_s is not None) and (period_strength > 0.15)
 
-    # 1. Broadband noise — very flat, no strong periodicity
+    # 1. Broadband noise — very flat spectrum with no strong periodicity.
+    # Distinguish from nature noise (rain, river) which also looks flat but has
+    # a mid/high centroid.  True broadband noise (AC, fan, white noise) has
+    # either a very high flatness (> 0.55) or a low centroid (< 500 Hz).
     if flatness > 0.30 and not has_periodicity:
-        return AudioType.BROADBAND_NOISE
+        if flatness > 0.55 or centroid < 500.0:
+            return AudioType.BROADBAND_NOISE
+        # Moderate flatness + mid/high centroid → treat as nature noise (rain, river)
+        return AudioType.NATURE_NOISE
 
     # 2. Periodic signal
     if has_periodicity:

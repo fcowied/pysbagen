@@ -436,16 +436,22 @@ class OggDecoder(AudioDecoder):
             self._orig_sr = sr
             self._total_samples = len(data)
 
-            if hasattr(sf, "get_info"):
-                info = sf.get_info(self.source)
-                if hasattr(info, "comments"):
-                    for comment in info.comments:
-                        if "SBAGEN_LOOPER=" in comment:
-                            self._looper_spec = comment.split("SBAGEN_LOOPER=", 1)[1]
-                            self._is_looper = True
-                            self._looper = OggLooper(
-                                self._data, self.sample_rate, self._looper_spec
-                            )
+            try:
+                info = sf.info(self.source)
+                extra = info.extra_info or ""
+                for line in extra.splitlines():
+                    line = line.strip()
+                    if "SBAGEN_LOOPER=" in line:
+                        self._looper_spec = line.split("SBAGEN_LOOPER=", 1)[1].strip()
+                        self._is_looper = True
+                        # OggLooper expects 1-D int16 data
+                        looper_data = data_int[:, 0] if data_int.ndim > 1 else data_int
+                        self._looper = OggLooper(
+                            looper_data, self.sample_rate, self._looper_spec
+                        )
+                        break
+            except Exception:
+                pass
 
         except Exception:
             self._data = None
@@ -457,35 +463,36 @@ class OggDecoder(AudioDecoder):
             output = np.clip(output / 32768.0, -1.0, 1.0)
             return output
 
-        if self._data is None:
+        if self._data is None or self._total_samples == 0:
             return np.zeros((num_samples, self.channels), dtype=np.float64)
 
-        start = self._position
-        end = min(start + num_samples, self._total_samples)
+        chunks = []
+        remaining = num_samples
+        pos = self._position
 
-        if start >= self._total_samples:
-            return np.zeros((num_samples, self.channels), dtype=np.float64)
+        while remaining > 0:
+            if pos >= self._total_samples:
+                pos = 0  # loop back to beginning
+            chunk_end = min(pos + remaining, self._total_samples)
+            chunk = self._data[pos:chunk_end]
+            chunk_len = len(chunk)
+            if chunk_len == 0:
+                break
 
-        data = self._data[start:end]
+            if chunk.ndim == 1:
+                chunk = np.repeat(chunk.reshape(-1, 1), self.channels, axis=1)
+            if chunk.shape[1] > self.channels:
+                chunk = chunk[:, : self.channels]
+            elif chunk.shape[1] < self.channels:
+                pad = np.zeros((chunk_len, self.channels - chunk.shape[1]), dtype=np.int16)
+                chunk = np.hstack([chunk, pad])
 
-        if len(data.shape) == 1:
-            data = np.repeat(data.reshape(-1, 1), 2, axis=1)
+            chunks.append(chunk.astype(np.float64) / 32768.0)
+            pos = chunk_end
+            remaining -= chunk_len
 
-        if data.shape[1] > self.channels:
-            data = data[:, : self.channels]
-
-        if data.shape[1] < self.channels:
-            padding = np.zeros((data.shape[0], self.channels - data.shape[1]), dtype=np.int16)
-            data = np.hstack([data, padding])
-
-        self._position = end
-
-        output = data.astype(np.float64) / 32768.0
-
-        if len(output) < num_samples:
-            padding = np.zeros((num_samples - len(output), self.channels), dtype=np.float64)
-            output = np.vstack([output, padding])
-
+        self._position = pos
+        output = np.vstack(chunks) if chunks else np.zeros((num_samples, self.channels), dtype=np.float64)
         return output
 
     def seek(self, position: int) -> None:
