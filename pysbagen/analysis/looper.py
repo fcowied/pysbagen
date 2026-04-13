@@ -68,6 +68,7 @@ def find_loop_points(
 
     Args:
         path:             Path to OGG/WAV/MP3 audio file.
+        path:             Path to any supported audio file (OGG/WAV/MP3/FLAC/etc).
         min_loop_s:       Minimum acceptable loop duration in seconds.
         max_loop_s:       Maximum acceptable loop duration in seconds.
         fade_s:           Crossfade duration used in scoring (affects
@@ -123,6 +124,11 @@ def make_loopable(
     """Find the best loop point, write SBAGEN_LOOPER tag, save to output_path.
 
     Requires ``vorbiscomment`` or ``ffmpeg`` to be available on PATH.
+    To install ffmpeg:
+      - macOS: brew install ffmpeg
+      - Ubuntu/Debian: sudo apt update && sudo apt install ffmpeg
+      - Windows: choco install ffmpeg (or scoop install ffmpeg)
+
     Output must be an OGG file (the tag is a Vorbis comment).
 
     Args:
@@ -186,7 +192,7 @@ def make_loopable(
         print(f"Top {len(candidates)} candidates:")
         for i, c in enumerate(candidates):
             marker = " ← RECOMMENDED" if i == 0 else ""
-            note = f"  [loop corto]" if c.duration_s < 15 else ""
+            note = "  [short loop]" if c.duration_s < 15 else ""
             print(
                 f"  {i+1}. start={c.start_s:.1f}s  "
                 f"duration={c.duration_s:.1f}s  "
@@ -457,8 +463,16 @@ def _write_looper_tag(
     verbose: bool = True,
 ) -> None:
     """Write SBAGEN_LOOPER tag to output OGG using vorbiscomment or ffmpeg."""
-    # Try vorbiscomment first
-    if _which("vorbiscomment"):
+    # Check if the file is an Ogg container by looking for the "OggS" magic bytes.
+    is_ogg = False
+    try:
+        with open(input_path, "rb") as f:
+            is_ogg = f.read(4) == b"OggS"
+    except Exception:
+        pass
+
+    # Use vorbiscomment only if input is Ogg and the tool is available
+    if is_ogg and _which("vorbiscomment"):
         _write_via_vorbiscomment(input_path, output_path, tag_value, verbose)
         return
 
@@ -468,8 +482,12 @@ def _write_looper_tag(
         return
 
     raise RuntimeError(
-        "Neither vorbiscomment nor ffmpeg found on PATH. "
-        "Install vorbis-tools or ffmpeg to write OGG tags."
+        "Neither 'vorbiscomment' nor 'ffmpeg' found on PATH. "
+        "Please install one of them to write OGG tags:\n"
+        "  - macOS: brew install ffmpeg vorbis-tools\n"
+        "  - Ubuntu/Debian: sudo apt update && sudo apt install ffmpeg vorbis-tools\n"
+        "  - Windows: choco install ffmpeg\n"
+        "  - Arch Linux: sudo pacman -S ffmpeg vorbis-tools"
     )
 
 
@@ -478,7 +496,7 @@ def _write_via_vorbiscomment(input_path, output_path, tag_value, verbose):
     # vorbiscomment -w (write/replace) -t TAG in -o out
     cmd = ["vorbiscomment", "-w", "-t", tag, input_path, output_path]
     if verbose:
-        print(f"Exportando {output_path}...")
+        print(f"Exporting {output_path}...")
     result = subprocess.run(cmd, capture_output=True, text=True)
     if result.returncode != 0:
         raise RuntimeError(f"vorbiscomment failed: {result.stderr.strip()}")
@@ -493,7 +511,7 @@ def _write_via_ffmpeg(input_path, output_path, tag_value, verbose):
         output_path,
     ]
     if verbose:
-        print(f"Exportando {output_path}...")
+        print(f"Exporting {output_path}...")
     result = subprocess.run(cmd, capture_output=True, text=True)
     if result.returncode != 0:
         raise RuntimeError(f"ffmpeg failed: {result.stderr.strip()}")

@@ -258,7 +258,16 @@ The patched file will have `mix/120.0`, `pink/6.0`, and any `100+N/...` voices u
 
 ## 8. Making a Loopable OGG
 
-If your background file is shorter than the session, it stops halfway — unless it loops. PySBaGen can embed a loop point tag so it plays seamlessly.
+If your background file is shorter than the session, it stops halfway — unless it loops. PySBaGen can find the best loop points and embed a metadata tag so it plays seamlessly.
+
+**Note:** You can use **any audio format** supported by `ffmpeg` (MP3, WAV, FLAC, etc.) as input. However, the output will always be an **OGG** file because the `SBAGEN_LOOPER` tag is stored as a Vorbis Comment.
+
+If the input is not already an OGG file, **ffmpeg** is required for the conversion. 
+
+**Install ffmpeg:**
+- **macOS:** `brew install ffmpeg`
+- **Linux:** `sudo apt install ffmpeg` (or whatever is needed in your distro)
+- **Windows:** `choco install ffmpeg`
 
 **CLI:**
 
