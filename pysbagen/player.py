@@ -2,14 +2,13 @@
 
 from __future__ import annotations
 
-import io
 import tempfile
 import os
-from typing import List, Optional, Union
+from typing import List, Optional
 
 import numpy as np
 
-from pysbagen.clock.clock import PlaybackClock, SystemClock
+from pysbagen.clock.clock import PlaybackClock
 from pysbagen.core.sequence import Sequence
 from pysbagen.core.timeline import Timeline
 from pysbagen.output.base import AudioOutput, WavOutput

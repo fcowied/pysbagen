@@ -24,7 +24,9 @@ from pysbagen.parsing.predefined import (
 # ---------------------------------------------------------------------------
 
 def _cmd_analyze_bg(args: argparse.Namespace) -> int:
-    from pysbagen.analysis.background import analyze_background, apply_to_sbg
+    from pysbagen.analysis.background import (
+        analyze_background, apply_to_sbg, extract_carriers_from_sbg,
+    )
 
     carriers = []
     if args.carriers:
@@ -34,12 +36,21 @@ def _cmd_analyze_bg(args: argparse.Namespace) -> int:
             print("Error: --carriers must be a comma-separated list of numbers, e.g. 100,200",
                   file=sys.stderr)
             return 1
+    elif args.sbg:
+        carriers = extract_carriers_from_sbg(args.sbg)
+
+    optimizer = None
+    if args.profile:
+        from pysbagen.analysis.psychoacoustic import PsychoacousticOptimizer
+        optimizer = PsychoacousticOptimizer(profile=args.profile, gear=args.gear)
 
     try:
         proposal = analyze_background(
             args.background,
             carriers=carriers,
             binaural_margin_db=args.binaural_margin,
+            binaural_ceiling_db=args.binaural_ceiling,
+            optimizer=optimizer,
         )
     except Exception as e:
         print(f"Error: {e}", file=sys.stderr)
@@ -71,6 +82,21 @@ def _parse_analyze_bg(argv: List[str]) -> argparse.Namespace:
     p.add_argument("--binaural-margin", type=float, default=12.0, metavar="DB",
                    help="dB above noise floor for binaural audibility (default: 12). "
                         "Increase if binaurals get lost in the background.")
+    p.add_argument("--binaural-ceiling", type=float, default=20.0, metavar="DB",
+                   help="Max dB below the mix for binaural voices (default: 20). "
+                        "Lower → quieter, more subtle entrainment. "
+                        "Higher → louder, more assertive tones.")
+    p.add_argument(
+        "--profile", default=None,
+        choices=["astral", "gamma_sync", "schumann", "healing", "focus", "deep"],
+        help="Psychoacoustic weighting profile (optional). Modulates per-carrier "
+             "binaural amplitude based on frequency-dependent intent.",
+    )
+    p.add_argument(
+        "--gear", default="hifi",
+        choices=["airpods", "earbuds", "cheap", "studio", "open_back", "hifi"],
+        help="Listening hardware profile for frequency-response correction (default: hifi).",
+    )
     p.add_argument("--sbg", default=None, metavar="FILE",
                    help="Optional .sbg file to update with suggested amplitudes")
     p.add_argument("--apply", action="store_true",
@@ -85,7 +111,9 @@ def _parse_analyze_bg(argv: List[str]) -> argparse.Namespace:
 # ---------------------------------------------------------------------------
 
 def _cmd_apply_bg_levels(args: argparse.Namespace) -> int:
-    from pysbagen.analysis.background import analyze_background, apply_to_sbg
+    from pysbagen.analysis.background import (
+        analyze_background, apply_to_sbg, extract_carriers_from_sbg,
+    )
 
     carriers = []
     if args.carriers:
@@ -95,12 +123,21 @@ def _cmd_apply_bg_levels(args: argparse.Namespace) -> int:
             print("Error: --carriers must be a comma-separated list of numbers, e.g. 100,200",
                   file=sys.stderr)
             return 1
+    else:
+        carriers = extract_carriers_from_sbg(args.sbg)
+
+    optimizer = None
+    if args.profile:
+        from pysbagen.analysis.psychoacoustic import PsychoacousticOptimizer
+        optimizer = PsychoacousticOptimizer(profile=args.profile, gear=args.gear)
 
     try:
         proposal = analyze_background(
             args.background,
             carriers=carriers,
             binaural_margin_db=args.binaural_margin,
+            binaural_ceiling_db=args.binaural_ceiling,
+            optimizer=optimizer,
         )
         print(str(proposal))
         print()
@@ -125,6 +162,21 @@ def _parse_apply_bg_levels(argv: List[str]) -> argparse.Namespace:
     p.add_argument("--binaural-margin", type=float, default=12.0, metavar="DB",
                    help="dB above noise floor for binaural audibility (default: 12). "
                         "Increase if binaurals get lost in the background.")
+    p.add_argument("--binaural-ceiling", type=float, default=20.0, metavar="DB",
+                   help="Max dB below the mix for binaural voices (default: 20). "
+                        "Lower → quieter, more subtle entrainment. "
+                        "Higher → louder, more assertive tones.")
+    p.add_argument(
+        "--profile", default=None,
+        choices=["astral", "gamma_sync", "schumann", "healing", "focus", "deep"],
+        help="Psychoacoustic weighting profile (optional). Modulates per-carrier "
+             "binaural amplitude based on frequency-dependent intent.",
+    )
+    p.add_argument(
+        "--gear", default="hifi",
+        choices=["airpods", "earbuds", "cheap", "studio", "open_back", "hifi"],
+        help="Listening hardware profile for frequency-response correction (default: hifi).",
+    )
     return p.parse_args(argv)
 
 

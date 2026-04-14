@@ -239,7 +239,9 @@ pysbagen make-loopable background.ogg --preview
 
 ### `analyze-bg`
 
-This subcommand analyses a background audio file and proposes amplitude values for `mix/N`, `pink/N`, and binaural voices so the mix is perceptually balanced. The proposal targets -12 dBFS for the background, puts pink noise ~26 dB below that, and places binaural beats ~34 dB below the background.
+This subcommand analyses a background audio file and proposes amplitude values for `mix/N`, `pink/N`, and binaural voices so the mix is perceptually balanced. The proposal targets -12 dBFS for the background, puts pink noise ~26 dB below that, and places binaural beats above the masking noise floor at each carrier band.
+
+If you're designing a session with a specific intent — deep meditation, focused work, or energetic alignment — you can layer a psychoacoustic profile on top of the masking analysis. Profiles weight each carrier's amplitude according to a frequency-response curve tuned to that intent. Add `--gear` when you know your listening hardware is coloured (AirPods, cheap earbuds) and want the output to compensate.
 
 ```
 pysbagen analyze-bg <background> [options]
@@ -248,11 +250,17 @@ pysbagen analyze-bg <background> [options]
 | Option | Description |
 |--------|-------------|
 | `--carriers HZ,...` | Comma-separated carrier frequencies for binaural amplitude suggestion |
+| `--binaural-margin DB` | dB above noise floor for binaural audibility (default: 12). Increase if binaurals get lost in the background. |
+| `--binaural-ceiling DB` | Max dB below the mix for binaural voices (default: 20). Lower → quieter entrainment; higher → more assertive tones. |
+| `--profile NAME` | Psychoacoustic weighting profile (optional). Shapes per-carrier binaural amplitude by intent. Choices: `astral`, `gamma_sync`, `schumann`, `healing`, `focus`, `deep` |
+| `--gear NAME` | Hardware correction profile (default: `hifi`). Choices: `airpods`, `earbuds`, `cheap`, `studio`, `open_back`, `hifi` |
 | `--sbg FILE` | A `.sbg` file to display alongside the proposal |
 | `--apply` | Patch the `--sbg` file in place with the proposed amplitudes |
 | `-o OUTPUT` | Output path for the patched `.sbg` file (implies `--apply`) |
 
-**Full example:**
+Binaural beats live in a narrow window. `--binaural-margin` sets the floor: the minimum the tone needs to be above the background noise to be heard at all. `--binaural-ceiling` sets the ceiling: the maximum before the tone becomes distractingly present and the entrainment illusion breaks. The default range (12 dB above noise floor, 20 dB below mix) targets the sweet spot for most sessions — adjust outward if something is missing, inward if something feels intrusive.
+
+**Basic example:**
 
 ```bash
 pysbagen analyze-bg rain.ogg --carriers 100,200
@@ -278,6 +286,32 @@ Background: nature_noise  RMS=-28.4 dBFS  centroid=320 Hz
   binaural/2.4: entrainment (-34 dB below mix)
 ```
 
+**With a psychoacoustic profile:**
+
+```bash
+pysbagen analyze-bg rain.ogg \
+    --carriers 100,200 \
+    --profile healing \
+    --gear airpods
+```
+
+Output (note that 100 Hz gets a higher amplitude than 200 Hz — the healing profile peaks at 60/120/240 Hz):
+
+```
+Background: rain.ogg
+  Type:    nature_noise
+  RMS:     -28.4 dBFS
+  Peak:    -8.1 dBFS
+  Centroid:320 Hz
+
+Proposed amplitudes:
+  mix/120.0
+  pink/6.0
+  binaural (per carrier):
+    100 Hz → 4.1
+    200 Hz → 1.8
+```
+
 **Patching a .sbg file directly:**
 
 ```bash
@@ -298,13 +332,19 @@ pysbagen apply-bg-levels <background> <sbg-file> [options]
 |--------|-------------|
 | `-o OUTPUT` | Output path (default: overwrites the input `.sbg`) |
 | `--carriers HZ,...` | Carrier frequencies to use for binaural amplitude estimation |
+| `--binaural-margin DB` | dB above noise floor for binaural audibility (default: 12) |
+| `--binaural-ceiling DB` | Max dB below the mix for binaural voices (default: 20) |
+| `--profile NAME` | Psychoacoustic weighting profile (optional). Choices: `astral`, `gamma_sync`, `schumann`, `healing`, `focus`, `deep` |
+| `--gear NAME` | Hardware correction profile (default: `hifi`). Choices: `airpods`, `earbuds`, `cheap`, `studio`, `open_back`, `hifi` |
 
-**Example:**
+Without `--profile`, all binaural voices get the same amplitude — the same behaviour as before. The profile is purely additive.
+
+**Basic example:**
 
 Original `session.sbg`:
 
 ```
-relax: mix/100 100+10/60 pink/30
+relax: mix/100 100+10/60 200+4/60 pink/30
 ```
 
 After running:
@@ -316,7 +356,23 @@ pysbagen apply-bg-levels rain.ogg session.sbg -o session-adjusted.sbg --carriers
 Patched `session-adjusted.sbg`:
 
 ```
-relax: mix/120.0 100+10/2.4 pink/6.0
+relax: mix/120.0 100+10/2.4 200+4/2.4 pink/6.0
+```
+
+**With a psychoacoustic profile (per-carrier amplitudes):**
+
+```bash
+pysbagen apply-bg-levels rain.ogg session.sbg \
+    --carriers 100,200 \
+    --profile healing \
+    --gear airpods \
+    -o session-adjusted.sbg
+```
+
+Patched `session-adjusted.sbg`:
+
+```
+relax: mix/120.0 100+10/4.1 200+4/1.8 pink/6.0
 ```
 
 ---

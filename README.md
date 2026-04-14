@@ -41,6 +41,8 @@ On the Python side, PySBaGen gives you straightforward tools: `render()` to writ
 
 For audio production workflows, PySBaGen includes **analysis tools**: figure out what kind of audio you have (nature noise, music, ambient), calculate balanced amplitude levels for mixing tones with background audio, and find the best loop points in any recording. These tools are especially useful when you're preparing files for long sessions or building a library of background tracks.
 
+When you're working with sessions that have a specific intent — deep meditation, focused work, or harmonic healing — the analysis tools can also apply a **psychoacoustic profile** to the binaural amplitude calculation. Instead of treating all carrier frequencies equally, a profile shapes the amplitude according to a frequency-response curve tuned to that intent: a `healing` profile peaks at 60, 120, and 240 Hz (Pythagorean harmonic ratios); a `deep` profile favors sub-100 Hz carriers for theta and delta sessions. If you know your listening hardware is colored — AirPods boost the sub-lows and dip around 3 kHz — there's a `--gear` flag that corrects for that too.
+
 ---
 
 ## Installation
@@ -433,14 +435,22 @@ This tool examines a background audio file and tells you how loud it is, what ki
 pysbagen analyze-bg <background> [options]
 ```
 
+If you're designing a session with a specific intention, you can go further: add `--profile` to shape each carrier's amplitude to that intent, and `--gear` if your headphones have a known coloration you want to cancel out.
+
 | Option | Description |
 |--------|-------------|
 | `--carriers HZ,...` | Carrier frequencies you'll be using (for binaural amplitude calculation) |
 | `--sbg FILE` | A .sbg file to patch with the proposed levels |
 | `--apply` | Apply the proposal directly to the .sbg file |
 | `-o OUTPUT` | Where to write a patched .sbg file |
+| `--profile NAME` | Psychoacoustic weighting profile. Shapes per-carrier amplitude by intent: `astral`, `gamma_sync`, `schumann`, `healing`, `focus`, `deep` |
+| `--gear NAME` | Hardware correction profile (default: `hifi`): `airpods`, `earbuds`, `cheap`, `studio`, `open_back`, `hifi` |
 
-Output gives you RMS and peak levels in dBFS (decibels relative to full scale), the spectral centroid (roughly, the "center of gravity" of the frequency content), and proposed amplitudes:
+Without `--profile`, all carriers get the same amplitude — the same behavior as before. With it, each carrier gets its own level:
+
+```
+pysbagen analyze-bg rain.ogg --carriers 100,200 --profile healing --gear airpods
+```
 
 ```
 Background: rain.ogg
@@ -452,15 +462,12 @@ Background: rain.ogg
 Proposed amplitudes:
   mix/120.0
   pink/6.0
-  binaural/2.4   (apply to each binaural voice, e.g. 100+4/2.4)
-
-Background: nature_noise  RMS=-28.4 dBFS  centroid=320 Hz
-  mix/120.0: background at -12.0 dBFS target
-  pink/6.0: spectral complement (-26 dB below mix)
-  binaural/2.4: entrainment (-34 dB below mix)
+  binaural (per carrier):
+    100 Hz → 4.1   (healing peak at 60/120/240 Hz; AirPods sub-low boost)
+    200 Hz → 1.8
 ```
 
-The tool aims for a rough balance: the background sits at -12 dBFS (loud but not dominant), pink noise sits 26 dB below the mix (a spectral "gap filler"), and each binaural voice sits another 8 dB below that. These aren't hard rules — adjust to taste.
+The tool aims for a rough balance: the background sits at -12 dBFS (loud but not dominant), pink noise sits 26 dB below the mix (a spectral "gap filler"), and each binaural voice sits above the masking noise floor in its carrier band. These aren't hard rules — adjust to taste.
 
 #### `apply-bg-levels`
 
@@ -474,6 +481,22 @@ pysbagen apply-bg-levels <background> <sbg-file> [options]
 |--------|-------------|
 | `-o OUTPUT` | Where to write the patched file (default: overwrites input) |
 | `--carriers HZ,...` | Carrier frequencies for binaural amplitude calculation |
+| `--profile NAME` | Psychoacoustic weighting profile (optional) |
+| `--gear NAME` | Hardware correction profile (default: `hifi`) |
+
+Before (`session.sbg`):
+
+```
+relax: mix/100 100+10/60 200+4/60 pink/30
+```
+
+After (`--profile healing --gear airpods --carriers 100,200`):
+
+```
+relax: mix/120.0 100+10/4.1 200+4/1.8 pink/6.0
+```
+
+The key thing: when you don't pass `--profile`, every binaural voice gets the same amplitude — the same behavior as before. The profile is purely additive. Nothing breaks if you ignore it.
 
 ---
 
@@ -590,6 +613,22 @@ print(proposal)
 
 It calculates the RMS level, peak level, spectral centroid, and proposes mix amplitudes that place the background at a sensible level relative to your tones.
 
+If you want to weight the binaural amplitude by session intent, pass a `PsychoacousticOptimizer` to `analyze_background`. Here's what that looks like for a healing session on AirPods:
+
+```python
+from pysbagen.analysis.psychoacoustic import PsychoacousticOptimizer
+import pysbagen
+
+opt = PsychoacousticOptimizer(profile="healing", gear="airpods")
+proposal = pysbagen.analyze_background("rain.ogg", carriers=[100.0, 200.0], optimizer=opt)
+
+print(proposal.binaural)              # 4.1  (representative max)
+print(proposal.binaural_per_carrier)  # {100.0: 4.1, 200.0: 1.8}
+
+# Apply — each voice gets its own amplitude
+pysbagen.apply_to_sbg("session.sbg", proposal, "session-adjusted.sbg")
+```
+
 ### Applying to a .sbg File
 
 Once you've got a proposal, apply it directly to a .sbg file:
@@ -599,6 +638,13 @@ import pysbagen
 
 proposal = pysbagen.analyze_background("rain.ogg", carriers=[100.0])
 pysbagen.apply_to_sbg("session.sbg", proposal, "session-adjusted.sbg")
+```
+
+Or if the `.sbg` content is already in memory (no file needed):
+
+```python
+content = open("session.sbg").read()
+patched = pysbagen.patch_sbg_content(content, proposal)
 ```
 
 Or use the CLI: `pysbagen apply-bg-levels rain.ogg session.sbg -o session-adjusted.sbg`

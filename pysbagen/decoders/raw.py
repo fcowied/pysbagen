@@ -4,7 +4,7 @@ import struct
 
 import numpy as np
 
-from pysbagen.decoders.base import AudioDecoder, AudioFormat
+from pysbagen.decoders.base import AudioDecoder
 
 
 class RawDecoder(AudioDecoder):
@@ -26,7 +26,6 @@ class RawDecoder(AudioDecoder):
             bits_per_sample: Bits per sample (8, 16, or 32)
         """
         super().__init__(source, sample_rate, channels)
-        self._format = AudioFormat.RAW
         self._bits_per_sample = bits_per_sample
         self._file = None
         self._total_samples = 0

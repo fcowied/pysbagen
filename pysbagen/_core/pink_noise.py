@@ -83,8 +83,3 @@ class PinkNoiseGenerator:
     def generate_block(self, n: int) -> np.ndarray:
         """Generate a block of n samples as a numpy int64 array."""
         return np.array([self.next_sample() for _ in range(n)], dtype=np.int64)
-
-
-def get_pink_noise() -> PinkNoiseGenerator:
-    """Create a new pink noise generator."""
-    return PinkNoiseGenerator()

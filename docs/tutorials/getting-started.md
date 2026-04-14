@@ -254,6 +254,34 @@ pysbagen apply-bg-levels rain.ogg first.sbg -o first-balanced.sbg --carriers 100
 
 The patched file will have `mix/120.0`, `pink/6.0`, and any `100+N/...` voices updated to `100+N/2.4`.
 
+If you're building a session with a specific intent — a deep theta drop, a healing sequence, focus work — you can go one step further and shape the binaural amplitude by carrier frequency. Pass a `PsychoacousticOptimizer` to `analyze_background` and each carrier gets its own level instead of one shared value:
+
+```python
+from pysbagen.analysis.psychoacoustic import PsychoacousticOptimizer
+import pysbagen
+
+opt = PsychoacousticOptimizer(profile="healing", gear="airpods")
+proposal = pysbagen.analyze_background(
+    "rain.ogg",
+    carriers=[100.0, 200.0],
+    optimizer=opt,
+)
+# proposal.binaural_per_carrier → {100.0: 4.1, 200.0: 1.8}
+
+# apply_to_sbg picks up the per-carrier values automatically
+pysbagen.apply_to_sbg("first.sbg", proposal, "first-balanced.sbg")
+```
+
+The CLI equivalent:
+
+```bash
+pysbagen apply-bg-levels rain.ogg first.sbg \
+    --carriers 100,200 \
+    --profile healing \
+    --gear airpods \
+    -o first-balanced.sbg
+```
+
 ---
 
 ## 8. Making a Loopable OGG
@@ -367,6 +395,15 @@ pysbagen -q 60 -W -o preview.wav meditation.sbg
 - `mix/N` values above 100 are valid — they boost a quiet background
 - Use `analyze_background()` instead of guessing
 - A rough starting point for nature backgrounds: `mix/80 pink/10 binaural/6`
+
+### Binaural Amplitude Tuning
+
+`analyze_background()` gives you two knobs for binaural amplitude:
+
+- `--binaural-margin` (default: 12 dB) — the floor. How far above the background noise the tone needs to be to register. Raise it if the binaural feels absent.
+- `--binaural-ceiling` (default: 20 dB below mix) — the ceiling. How much quieter the binaural must be than the overall background. Lower it if the tones feel intrusive or break the immersion.
+
+The psychoacoustic optimizer (`--profile`, `--gear`) applies within this window — it shapes which carriers get more or less of the available headroom, but it can't push any carrier above the ceiling.
 
 ### Carrier Frequency
 

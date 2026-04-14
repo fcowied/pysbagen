@@ -5,7 +5,7 @@ from pathlib import Path
 
 import numpy as np
 
-from pysbagen.decoders.base import AudioDecoder, AudioFormat
+from pysbagen.decoders.base import AudioDecoder
 
 
 class WavDecoder(AudioDecoder):
@@ -25,7 +25,6 @@ class WavDecoder(AudioDecoder):
             channels: Target number of channels
         """
         super().__init__(source, sample_rate, channels)
-        self._format = AudioFormat.WAV
         self._wave_file = None
         self._total_samples = 0
         self._open()

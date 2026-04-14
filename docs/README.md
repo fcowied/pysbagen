@@ -18,6 +18,8 @@ pysbagen -p alpha
 
 **Deep dive on the CLI** → see the [CLI Reference](user-guide/cli.md)
 
+**Balance binaural levels against a background file** → `analyze-bg` and `apply-bg-levels` in the [CLI Reference](user-guide/cli.md) — add `--profile` to weight by session intent
+
 **Python API details** → browse the [Python API Reference](api/reference.md)
 
 ---
@@ -35,6 +37,11 @@ pysbagen -p theta -L 0:30 -W -o session.wav
 
 # Sleep drop — 8 hours of decreasing frequency
 pysbagen -p drop 02a -L 8:00:00 -W -o sleep.wav
+
+# Apply balanced levels with a healing profile for AirPods
+pysbagen apply-bg-levels rain.ogg session.sbg \
+    --carriers 100,200 --profile healing --gear airpods \
+    -o session-adjusted.sbg
 ```
 
 ### From Python

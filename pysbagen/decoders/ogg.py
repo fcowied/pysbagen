@@ -12,7 +12,7 @@ try:
 except ImportError:
     HAS_SOUNDFILE = False
 
-from pysbagen.decoders.base import AudioDecoder, AudioFormat
+from pysbagen.decoders.base import AudioDecoder
 
 
 class AStream:
@@ -402,7 +402,6 @@ class OggDecoder(AudioDecoder):
         channels: int = 2,
     ):
         super().__init__(source, sample_rate, channels)
-        self._format = AudioFormat.OGG
         self._data = None
         self._total_samples = 0
         self._position = 0

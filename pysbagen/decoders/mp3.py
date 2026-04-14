@@ -9,7 +9,7 @@ try:
 except ImportError:
     HAS_SOUNDFILE = False
 
-from pysbagen.decoders.base import AudioDecoder, AudioFormat
+from pysbagen.decoders.base import AudioDecoder
 
 
 class Mp3Decoder(AudioDecoder):
@@ -29,7 +29,6 @@ class Mp3Decoder(AudioDecoder):
             channels: Target number of channels
         """
         super().__init__(source, sample_rate, channels)
-        self._format = AudioFormat.MP3
         self._data = None
         self._total_samples = 0
         self._position = 0

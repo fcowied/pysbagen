@@ -25,7 +25,13 @@ from typing import Optional
 
 import numpy as np
 
-from pysbagen.analysis.background import AmplitudeProposal, analyze_background, apply_to_sbg
+from pysbagen.analysis.background import (
+    AmplitudeProposal,
+    analyze_background,
+    apply_to_sbg,
+    patch_sbg_content,
+    extract_carriers_from_sbg,
+)
 from pysbagen.core.period import FadeMode, Period
 from pysbagen.core.sequence import Sequence
 from pysbagen.core.timeline import Timeline
@@ -47,6 +53,8 @@ __all__ = [
     # Background analysis
     "analyze_background",
     "apply_to_sbg",
+    "patch_sbg_content",
+    "extract_carriers_from_sbg",
     "AmplitudeProposal",
     # Core types
     "Sequence",

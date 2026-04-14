@@ -11,9 +11,10 @@ pysbagen/
 ├── __init__.py          # play(), render(), to_array(), play_spec()
 ├── player.py           # Player class
 └── analysis/
-    ├── audio_type.py  # classify_file(), AudioProfile
-    ├── background.py # analyze_background(), apply_to_sbg()
-    └── looper.py     # find_loop_points(), make_loopable()
+    ├── audio_type.py       # classify_file(), AudioProfile
+    ├── background.py       # analyze_background(), apply_to_sbg(), patch_sbg_content()
+    ├── psychoacoustic.py   # PsychoacousticOptimizer
+    └── looper.py           # find_loop_points(), make_loopable()
 ```
 
 ---
@@ -368,9 +369,13 @@ Analyse a background audio file and return a proposal for balanced amplitude val
 
 ```python
 pysbagen.analyze_background(
-    background_path: str,
-    *,
+    path: str,
     carriers: Optional[List[float]] = None,
+    target_rms_dbfs: float = -12.0,
+    max_duration_s: float = 120.0,
+    binaural_margin_db: float = 12.0,
+    binaural_ceiling_db: float = 20.0,
+    optimizer: Optional[PsychoacousticOptimizer] = None,
 ) -> AmplitudeProposal
 ```
 
@@ -378,12 +383,19 @@ pysbagen.analyze_background(
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
-| `background_path` | `str` | Path to background OGG/WAV/MP3 file |
+| `path` | `str` | Path to background OGG/WAV/MP3 file |
 | `carriers` | `list[float] \| None` | Carrier frequencies (Hz) to include in binaural amplitude suggestion |
+| `target_rms_dbfs` | `float` | Target RMS for the mix in the final output (default: -12.0) |
+| `max_duration_s` | `float` | Only analyse the first N seconds (default: 120) |
+| `binaural_margin_db` | `float` | dB above noise floor for binaural audibility (default: 12.0) |
+| `binaural_ceiling_db` | `float` | Maximum dB below the mix for binaural voices (default: 20.0). Caps the upper bound so tones don't become perceptually dominant. |
+| `optimizer` | `PsychoacousticOptimizer \| None` | Optional psychoacoustic weighting. When provided, each carrier's binaural amplitude is multiplied by `optimizer.weight(carrier_hz)`, subject to `binaural_ceiling_db`. |
+
+`binaural_margin_db` and `binaural_ceiling_db` define the perceptual window for binaural amplitude. The margin is the floor — below it, the tone is masked and entrainment fails. The ceiling is the upper bound — above it, the tone becomes audible as a carrier and the binaural effect weakens. The optimizer applies its weight within this window; it cannot push a carrier above the ceiling.
 
 **Returns:** `AmplitudeProposal`
 
-**Example:**
+**Basic example:**
 
 ```python
 import pysbagen
@@ -392,10 +404,25 @@ proposal = pysbagen.analyze_background("rain.ogg", carriers=[100.0, 200.0])
 print(proposal.mix)        # 120.0
 print(proposal.pink)       # 6.0
 print(proposal.binaural)   # 2.4
-print(proposal)
-# mix/120.0
-# pink/6.0
-# binaural/2.4
+```
+
+**With a psychoacoustic optimizer:**
+
+```python
+import pysbagen
+from pysbagen.analysis.psychoacoustic import PsychoacousticOptimizer
+
+opt = PsychoacousticOptimizer(profile="healing", gear="airpods")
+proposal = pysbagen.analyze_background(
+    "rain.ogg",
+    carriers=[100.0, 200.0],
+    optimizer=opt,
+)
+print(proposal.binaural)              # 4.1  (representative max)
+print(proposal.binaural_per_carrier)  # {100.0: 4.1, 200.0: 1.8}
+
+# Each binaural voice gets its own carrier-specific amplitude
+pysbagen.apply_to_sbg("session.sbg", proposal, "session-adjusted.sbg")
 ```
 
 ---
@@ -410,13 +437,16 @@ Returned by `analyze_background()`. It holds the proposed amplitude values along
 |-------|------|-------------|
 | `mix` | `float` | Proposed `mix/N` amplitude value |
 | `pink` | `float` | Proposed `pink/N` amplitude value |
-| `binaural` | `float` | Proposed amplitude for each binaural voice |
+| `binaural` | `float` | Representative binaural amplitude (the maximum of `binaural_per_carrier` when non-empty, otherwise the scalar fallback) |
 | `audio_type` | `AudioType` | Detected audio type of the background |
 | `rms_dbfs` | `float` | RMS level of the background in dBFS |
 | `peak_dbfs` | `float` | Peak level of the background in dBFS |
 | `spectral_centroid_hz` | `float` | Spectral centroid of the background in Hz |
 | `explanation` | `str` | Human-readable explanation of the proposal |
 | `warnings` | `list[str]` | Any warnings generated during analysis |
+| `binaural_per_carrier` | `dict[float, float]` | Per-carrier binaural amplitude `{carrier_hz: amp}`. Empty when no carriers were specified or no optimizer was used. When non-empty, `apply_to_sbg()` uses these values instead of the scalar `binaural`. |
+
+`binaural` is always the representative scalar (the maximum of `binaural_per_carrier` when the dict is non-empty), kept for backward-compatible display and for files where not every binaural voice corresponds to a carrier in the analysis.
 
 ### Methods
 
@@ -436,6 +466,85 @@ str(proposal)
 ```
 
 Return a human-readable summary including measurements and reasoning.
+
+---
+
+## `PsychoacousticOptimizer`
+
+```python
+from pysbagen.analysis.psychoacoustic import PsychoacousticOptimizer
+```
+
+The optimizer applies two independent weighting curves to a carrier frequency. S(f) encodes intent: a `healing` profile peaks at 60, 120, and 240 Hz because those intervals map to Pythagorean harmonic ratios, so a 200 Hz carrier gets less emphasis than a 100 Hz one. T(f) corrects for the known frequency response of your listening hardware — AirPods boost the sub-lows and dip around 3 kHz, so the optimizer does the opposite.
+
+The combined weight is `S(f) * T(f)`, clamped to `[0.1, 3.0]`.
+
+### Constructor
+
+```python
+PsychoacousticOptimizer(profile: str = "deep", gear: str = "hifi")
+```
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| `profile` | `str` | Intent-based psychoacoustic profile |
+| `gear` | `str` | Listening hardware for frequency-response correction |
+
+### Constants
+
+```python
+PsychoacousticOptimizer.PROFILES  # frozenset of valid profile names
+PsychoacousticOptimizer.GEAR      # frozenset of valid gear names
+```
+
+**Profiles:**
+
+| Profile | Intent | S(f) shape |
+|---------|--------|------------|
+| `astral` | Dissociative / OBE | Dual peak: 50 Hz (body) + 320 Hz (clarity) |
+| `healing` | Pythagorean harmonic resonance | Peaks at 60 / 120 / 240 Hz |
+| `gamma_sync` | Cognitive focus (gamma band) | Log-Gaussian center 440 Hz, low-cut < 100 Hz |
+| `schumann` | Earth resonance harmonics | Peaks at 73.8 / 147.6 / 221.4 Hz |
+| `focus` | Sustained attention | Log-Gaussian center 450 Hz, wide sigma |
+| `deep` | Theta / delta meditation | Exponential decay: strong below 100 Hz |
+
+**Gear:**
+
+| Gear | Correction |
+|------|-----------|
+| `hifi` | No correction (flat reference) |
+| `studio` | Slight warm shelf below 100 Hz |
+| `open_back` | Same as studio |
+| `airpods` | Sub-low boost + dip at 2.5–3.8 kHz presence peak |
+| `earbuds` | Same as airpods |
+| `cheap` | Strong bass boost + progressive high-frequency lift |
+
+### Methods
+
+```python
+opt.weight(f_carrier: float) -> float
+```
+
+Combined weight `S(f) * T(f)`, clamped to `[0.1, 3.0]`.
+
+```python
+opt.s_factor(f: float) -> float   # intent weight only
+opt.t_factor(f: float) -> float   # hardware correction only
+```
+
+### Example
+
+```python
+from pysbagen.analysis.psychoacoustic import PsychoacousticOptimizer
+import pysbagen
+
+opt = PsychoacousticOptimizer(profile="healing", gear="airpods")
+print(opt.weight(100.0))   # ~2.1  (strong healing peak near 120 Hz + AirPods sub-low boost)
+print(opt.weight(200.0))   # ~0.8  (weaker healing weight + normal AirPods response)
+
+proposal = pysbagen.analyze_background("rain.ogg", carriers=[100.0, 200.0], optimizer=opt)
+print(proposal.binaural_per_carrier)  # {100.0: 4.1, 200.0: 1.8}
+```
 
 ---
 
@@ -465,16 +574,62 @@ pysbagen.apply_to_sbg(
 
 - `mix/N` — replaces `N` with `proposal.mix`
 - `pink/N` — replaces `N` with `proposal.pink`
-- `carrier±beat/N` — replaces `N` with `proposal.binaural`
-- `spin:.../N` — replaces `N` with `proposal.binaural`
+- `carrier±beat/N` — replaces `N` with the carrier-specific amplitude from `proposal.binaural_per_carrier`, or `proposal.binaural` as fallback
+- `spin:.../N` — replaces `N` with the closest carrier amplitude from `proposal.binaural_per_carrier`, or `proposal.binaural` as fallback
+
+Per-carrier amplitudes are applied automatically when the proposal contains them — no change to the call signature is needed:
+
+```python
+import pysbagen
+from pysbagen.analysis.psychoacoustic import PsychoacousticOptimizer
+
+# With optimizer: each voice gets its carrier-specific amplitude
+opt = PsychoacousticOptimizer(profile="healing", gear="airpods")
+proposal = pysbagen.analyze_background("rain.ogg", carriers=[100.0, 200.0], optimizer=opt)
+pysbagen.apply_to_sbg("session.sbg", proposal, "session-adjusted.sbg")
+# 100+10/N → 100+10/4.1
+# 200+4/N  → 200+4/1.8
+
+# Without optimizer: all voices get the same scalar amplitude (existing behaviour)
+proposal = pysbagen.analyze_background("rain.ogg", carriers=[100.0, 200.0])
+pysbagen.apply_to_sbg("session.sbg", proposal, "session-adjusted.sbg")
+# 100+10/N → 100+10/2.4
+# 200+4/N  → 200+4/2.4
+```
+
+---
+
+## `patch_sbg_content()`
+
+Apply an `AmplitudeProposal` to `.sbg` text content and return the patched string. Like `apply_to_sbg()` but operates entirely in memory — no file I/O.
+
+```python
+pysbagen.patch_sbg_content(
+    text: str,
+    proposal: AmplitudeProposal,
+) -> str
+```
+
+**Parameters:**
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| `text` | `str` | Raw `.sbg` file content as a string |
+| `proposal` | `AmplitudeProposal` | Proposal from `analyze_background()` |
+
+**Returns:** Patched `.sbg` content as a string.
+
+Applies the same per-carrier logic as `apply_to_sbg()`: when `proposal.binaural_per_carrier` is non-empty, each binaural voice gets its carrier-specific amplitude.
 
 **Example:**
 
 ```python
 import pysbagen
 
-proposal = pysbagen.analyze_background("rain.ogg", carriers=[100.0])
-pysbagen.apply_to_sbg("session.sbg", proposal, "session-adjusted.sbg")
+content = open("session.sbg").read()
+proposal = pysbagen.analyze_background("rain.ogg", carriers=[100.0, 200.0])
+patched = pysbagen.patch_sbg_content(content, proposal)
+# use patched directly — write it, pass it to SBGParser, or inspect it
 ```
 
 ---
