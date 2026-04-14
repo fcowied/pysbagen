@@ -27,6 +27,7 @@ def _cmd_analyze_bg(args: argparse.Namespace) -> int:
     from pysbagen.analysis.background import (
         analyze_background, apply_to_sbg, extract_carriers_from_sbg,
     )
+    from pysbagen.analysis.psychoacoustic import PsychoacousticOptimizer, recommend_profile
 
     carriers = []
     if args.carriers:
@@ -41,7 +42,6 @@ def _cmd_analyze_bg(args: argparse.Namespace) -> int:
 
     optimizer = None
     if args.profile:
-        from pysbagen.analysis.psychoacoustic import PsychoacousticOptimizer
         optimizer = PsychoacousticOptimizer(profile=args.profile, gear=args.gear)
 
     try:
@@ -64,6 +64,36 @@ def _cmd_analyze_bg(args: argparse.Namespace) -> int:
     print()
     print(str(proposal))
 
+    # When no profile was requested, show per-gear recommendations.
+    # Use the carriers that were actually analysed (from the proposal), which may
+    # include the internal defaults when neither --carriers nor --sbg was given.
+    effective_carriers = sorted(proposal.binaural_per_carrier.keys()) if proposal.binaural_per_carrier else carriers
+    if not args.profile and effective_carriers:
+        rec_profile = recommend_profile(proposal.audio_type, proposal.spectral_centroid_hz)
+        print()
+        print(f"Recommended profile: {rec_profile}")
+        print(f"Binaural amplitudes with --profile {rec_profile}:")
+        gear_order = ["hifi", "studio", "open_back", "airpods", "earbuds", "cheap"]
+        for gear in gear_order:
+            opt = PsychoacousticOptimizer(profile=rec_profile, gear=gear)
+            try:
+                p = analyze_background(
+                    args.background,
+                    carriers=effective_carriers,
+                    binaural_margin_db=args.binaural_margin,
+                    binaural_ceiling_db=args.binaural_ceiling,
+                    optimizer=opt,
+                )
+            except Exception:
+                continue
+            if p.binaural_per_carrier:
+                amps = "  ".join(
+                    f"{fc:.0f}Hz→{amp:.1f}" for fc, amp in sorted(p.binaural_per_carrier.items())
+                )
+            else:
+                amps = f"all→{p.binaural:.1f}"
+            print(f"  --gear {gear:<10} {amps}")
+
     if args.apply and args.sbg:
         print()
         apply_to_sbg(args.sbg, proposal, output_path=args.output, verbose=True)
@@ -84,8 +114,8 @@ def _parse_analyze_bg(argv: List[str]) -> argparse.Namespace:
                         "Increase if binaurals get lost in the background.")
     p.add_argument("--binaural-ceiling", type=float, default=20.0, metavar="DB",
                    help="Max dB below the mix for binaural voices (default: 20). "
-                        "Lower → quieter, more subtle entrainment. "
-                        "Higher → louder, more assertive tones.")
+                        "Lower values → louder, more assertive tones. "
+                        "Higher values → quieter, more subtle entrainment.")
     p.add_argument(
         "--profile", default=None,
         choices=["astral", "gamma_sync", "schumann", "healing", "focus", "deep"],
@@ -164,8 +194,8 @@ def _parse_apply_bg_levels(argv: List[str]) -> argparse.Namespace:
                         "Increase if binaurals get lost in the background.")
     p.add_argument("--binaural-ceiling", type=float, default=20.0, metavar="DB",
                    help="Max dB below the mix for binaural voices (default: 20). "
-                        "Lower → quieter, more subtle entrainment. "
-                        "Higher → louder, more assertive tones.")
+                        "Lower values → louder, more assertive tones. "
+                        "Higher values → quieter, more subtle entrainment.")
     p.add_argument(
         "--profile", default=None,
         choices=["astral", "gamma_sync", "schumann", "healing", "focus", "deep"],

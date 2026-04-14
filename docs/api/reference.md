@@ -388,10 +388,10 @@ pysbagen.analyze_background(
 | `target_rms_dbfs` | `float` | Target RMS for the mix in the final output (default: -12.0) |
 | `max_duration_s` | `float` | Only analyse the first N seconds (default: 120) |
 | `binaural_margin_db` | `float` | dB above noise floor for binaural audibility (default: 12.0) |
-| `binaural_ceiling_db` | `float` | Maximum dB below the mix for binaural voices (default: 20.0). Caps the upper bound so tones don't become perceptually dominant. |
+| `binaural_ceiling_db` | `float` | Maximum dB below the mix for binaural voices (default: 20.0). Lower values allow louder binaurals (closer to the mix); higher values keep them quieter (farther below the mix). |
 | `optimizer` | `PsychoacousticOptimizer \| None` | Optional psychoacoustic weighting. When provided, each carrier's binaural amplitude is multiplied by `optimizer.weight(carrier_hz)`, subject to `binaural_ceiling_db`. |
 
-`binaural_margin_db` and `binaural_ceiling_db` define the perceptual window for binaural amplitude. The margin is the floor — below it, the tone is masked and entrainment fails. The ceiling is the upper bound — above it, the tone becomes audible as a carrier and the binaural effect weakens. The optimizer applies its weight within this window; it cannot push a carrier above the ceiling.
+`binaural_margin_db` and `binaural_ceiling_db` define the perceptual window for binaural amplitude. The margin is the floor — below it, the tone is masked and entrainment fails. The ceiling is the upper bound — a lower `binaural_ceiling_db` value allows the binaural to be closer to the mix level (louder); a higher value keeps it farther below (quieter). If the background noise at a carrier band is so dense that even the minimum audible binaural exceeds the ceiling, a warning is emitted and the ceiling value is used anyway. The optimizer applies its weight within this window; it cannot push a carrier above the ceiling.
 
 **Returns:** `AmplitudeProposal`
 

@@ -390,7 +390,7 @@ def _binaural_for_audibility(
                 warn_msgs.append(
                     f"carrier {fc:.0f} Hz: noise floor so loud that binaural may be "
                     f"perceptible as a tone even at minimum audibility margin. "
-                    f"Consider increasing --binaural-ceiling or choosing a different carrier."
+                    f"Consider decreasing --binaural-ceiling or choosing a different carrier."
                 )
                 amp = max_amp
             else:

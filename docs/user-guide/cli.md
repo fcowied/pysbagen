@@ -251,14 +251,14 @@ pysbagen analyze-bg <background> [options]
 |--------|-------------|
 | `--carriers HZ,...` | Comma-separated carrier frequencies for binaural amplitude suggestion |
 | `--binaural-margin DB` | dB above noise floor for binaural audibility (default: 12). Increase if binaurals get lost in the background. |
-| `--binaural-ceiling DB` | Max dB below the mix for binaural voices (default: 20). Lower → quieter entrainment; higher → more assertive tones. |
+| `--binaural-ceiling DB` | Max dB below the mix for binaural voices (default: 20). Lower values → louder, more assertive tones; higher values → quieter, more subtle entrainment. |
 | `--profile NAME` | Psychoacoustic weighting profile (optional). Shapes per-carrier binaural amplitude by intent. Choices: `astral`, `gamma_sync`, `schumann`, `healing`, `focus`, `deep` |
 | `--gear NAME` | Hardware correction profile (default: `hifi`). Choices: `airpods`, `earbuds`, `cheap`, `studio`, `open_back`, `hifi` |
 | `--sbg FILE` | A `.sbg` file to display alongside the proposal |
 | `--apply` | Patch the `--sbg` file in place with the proposed amplitudes |
 | `-o OUTPUT` | Output path for the patched `.sbg` file (implies `--apply`) |
 
-Binaural beats live in a narrow window. `--binaural-margin` sets the floor: the minimum the tone needs to be above the background noise to be heard at all. `--binaural-ceiling` sets the ceiling: the maximum before the tone becomes distractingly present and the entrainment illusion breaks. The default range (12 dB above noise floor, 20 dB below mix) targets the sweet spot for most sessions — adjust outward if something is missing, inward if something feels intrusive.
+Binaural beats live in a narrow window. `--binaural-margin` sets the floor: the minimum the tone needs to be above the background noise to be heard at all. `--binaural-ceiling` sets the ceiling: the maximum the binaural is allowed to be below the mix. A lower ceiling value means the binaural can be closer to the mix level (louder); a higher value keeps it farther below (quieter). The default range (12 dB above noise floor, 20 dB below mix) targets the sweet spot for most sessions — lower the ceiling if the binaurals get lost in the background, raise it if they feel too present.
 
 **Basic example:**
 

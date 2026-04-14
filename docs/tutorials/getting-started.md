@@ -401,7 +401,7 @@ pysbagen -q 60 -W -o preview.wav meditation.sbg
 `analyze_background()` gives you two knobs for binaural amplitude:
 
 - `--binaural-margin` (default: 12 dB) — the floor. How far above the background noise the tone needs to be to register. Raise it if the binaural feels absent.
-- `--binaural-ceiling` (default: 20 dB below mix) — the ceiling. How much quieter the binaural must be than the overall background. Lower it if the tones feel intrusive or break the immersion.
+- `--binaural-ceiling` (default: 20 dB below mix) — the ceiling. The maximum the binaural can be below the overall background. Lower this value if the tones feel too quiet or masked; raise it if they feel intrusive.
 
 The psychoacoustic optimizer (`--profile`, `--gear`) applies within this window — it shapes which carriers get more or less of the available headroom, but it can't push any carrier above the ceiling.
 

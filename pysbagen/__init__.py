@@ -32,6 +32,7 @@ from pysbagen.analysis.background import (
     patch_sbg_content,
     extract_carriers_from_sbg,
 )
+from pysbagen.analysis.psychoacoustic import PsychoacousticOptimizer, recommend_profile
 from pysbagen.core.period import FadeMode, Period
 from pysbagen.core.sequence import Sequence
 from pysbagen.core.timeline import Timeline
@@ -56,6 +57,8 @@ __all__ = [
     "patch_sbg_content",
     "extract_carriers_from_sbg",
     "AmplitudeProposal",
+    "PsychoacousticOptimizer",
+    "recommend_profile",
     # Core types
     "Sequence",
     "Timeline",

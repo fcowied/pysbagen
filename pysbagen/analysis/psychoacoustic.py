@@ -2,10 +2,12 @@
 
 Usage::
 
-    from pysbagen.analysis.psychoacoustic import PsychoacousticOptimizer
+    from pysbagen.analysis.psychoacoustic import PsychoacousticOptimizer, recommend_profile
 
     opt = PsychoacousticOptimizer(profile="healing", gear="airpods")
     weight = opt.weight(f_carrier=200.0)   # S(f) * T(f), clamped to [0.1, 3.0]
+
+    profile = recommend_profile("nature_noise", spectral_centroid_hz=320.0)
 """
 
 from __future__ import annotations
@@ -92,3 +94,33 @@ class PsychoacousticOptimizer:
     def weight(self, f_carrier: float) -> float:
         """Combined weight S(f) * T(f), clamped to [0.1, 3.0]."""
         return float(np.clip(self.s_factor(f_carrier) * self.t_factor(f_carrier), 0.1, 3.0))
+
+
+def recommend_profile(audio_type: str, spectral_centroid_hz: float) -> str:
+    """Suggest a psychoacoustic profile based on audio characteristics.
+
+    Args:
+        audio_type:            Value of AudioType (e.g. "nature_noise").
+        spectral_centroid_hz:  Spectral centroid of the background in Hz.
+
+    Returns:
+        Profile name string, one of PsychoacousticOptimizer.PROFILES.
+    """
+    if audio_type in ("nature_noise", "broadband_noise"):
+        if spectral_centroid_hz < 400:
+            return "deep"      # bass-heavy: ocean, low rain — emphasise sub-100 Hz
+        elif spectral_centroid_hz < 1200:
+            return "healing"   # mid-range: forest, river — Pythagorean harmonic peaks
+        else:
+            return "schumann"  # high-frequency: birds, high rain — earth resonances
+    elif audio_type == "music_rhythmic":
+        if spectral_centroid_hz > 800:
+            return "gamma_sync"  # energetic rhythmic music
+        return "focus"           # slower rhythmic, sustained attention
+    elif audio_type == "music_tonal":
+        return "astral"          # drones, harmonic textures
+    elif audio_type == "ambient":
+        if spectral_centroid_hz < 600:
+            return "deep"
+        return "astral"
+    return "deep"  # fallback
