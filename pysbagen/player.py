@@ -117,6 +117,35 @@ class Player:
             os.unlink(tmp_path)
         return instance
 
+    @classmethod
+    def from_sequence(
+        cls,
+        sequence: Sequence,
+        *,
+        rate: int = 44100,
+        mix: Optional[str] = None,
+        quick: Optional[float] = None,
+    ) -> "Player":
+        """Create a Player from an existing Sequence object.
+
+        Args:
+            sequence: Sequence object to render or play.
+            rate:     Sample rate in Hz (default 44100).
+            mix:      Path to background audio file (OGG/WAV/MP3).
+            quick:    Speed multiplier for faster-than-realtime playback.
+        """
+        instance = cls.__new__(cls)
+        instance._rate = rate
+        instance._mix_path = mix
+        instance._quick = quick
+        instance._sequence = sequence
+
+        file_opts = sequence.file_options
+        if file_opts.get("mix_bg") and instance._mix_path is None:
+            instance._mix_path = file_opts["mix_bg"]
+
+        return instance
+
     # ------------------------------------------------------------------
     # Properties
     # ------------------------------------------------------------------

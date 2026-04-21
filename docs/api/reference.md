@@ -263,6 +263,39 @@ player.render("output.wav", duration_s=1800)
 
 ---
 
+### `Player.from_sequence()` — classmethod
+
+Construct a `Player` directly from an existing `Sequence` object.
+
+```python
+@classmethod
+Player.from_sequence(
+    sequence: Sequence,
+    *,
+    rate: int = 44100,
+    mix: Optional[str] = None,
+    quick: Optional[float] = None,
+) -> Player
+```
+
+**Example:**
+
+```python
+from pysbagen import Player, Sequence
+from pysbagen.core.period import Period
+from pysbagen.core.voice_spec import Voice
+
+sequence = Sequence(
+    periods=[
+        Period(start_time=0, end_time=60000, v0=[Voice.off()], v1=[Voice.off()]),
+    ],
+)
+player = Player.from_sequence(sequence)
+player.render("output.wav", duration_s=60)
+```
+
+---
+
 ### `Player.render()`
 
 Render the session to a WAV file.

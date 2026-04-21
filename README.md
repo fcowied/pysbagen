@@ -168,7 +168,21 @@ player.render("output.wav", duration_s=1800)
 ```
 
 Define your tone sets and timeline in Python, no .sbg file needed.
+**Build a session from an existing `Sequence` object:**
 
+```python
+from pysbagen import Player, Sequence
+from pysbagen.core.period import Period
+from pysbagen.core.voice_spec import Voice
+
+sequence = Sequence(
+    periods=[
+        Period(start_time=0, end_time=60000, v0=[Voice.off()], v1=[Voice.off()]),
+    ],
+)
+player = Player.from_sequence(sequence)
+player.to_array(duration_s=60)
+```
 ---
 
 ## The .sbg File Format
