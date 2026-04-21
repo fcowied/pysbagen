@@ -258,6 +258,17 @@ pysbagen analyze-bg <background> [options]
 | `--apply` | Patch the `--sbg` file in place with the proposed amplitudes |
 | `-o OUTPUT` | Output path for the patched `.sbg` file (implies `--apply`) |
 
+**Available profiles:**
+
+| Profile | Intent / Effect | Frequency emphasis |
+|---|---|---|
+| `deep` | Theta / delta — deep meditation, sleep onset | Exponential decay; strongest below 100 Hz |
+| `healing` | Pythagorean harmonic resonance — relaxation, restoration | Peaks at 60 / 120 / 240 Hz |
+| `focus` | Sustained attention — reading, writing, quiet work | Log-Gaussian centered at 450 Hz |
+| `gamma_sync` | Cognitive activation — energetic or rhythmic sessions | Log-Gaussian centered at 440 Hz; sub-100 Hz cut |
+| `schumann` | Earth resonance harmonics — grounding, nature sessions | Peaks at 73.8 / 147.6 / 221.4 Hz |
+| `astral` | Dissociative / expansive states — spiritual sessions | Dual peak: 50 Hz (body resonance) + 320 Hz (clarity) |
+
 Binaural beats live in a narrow window. `--binaural-margin` sets the floor: the minimum the tone needs to be above the background noise to be heard at all. `--binaural-ceiling` sets the ceiling: the maximum the binaural is allowed to be below the mix. A lower ceiling value means the binaural can be closer to the mix level (louder); a higher value keeps it farther below (quieter). The default range (12 dB above noise floor, 20 dB below mix) targets the sweet spot for most sessions — lower the ceiling if the binaurals get lost in the background, raise it if they feel too present.
 
 **Basic example:**
@@ -334,7 +345,7 @@ pysbagen apply-bg-levels <background> <sbg-file> [options]
 | `--carriers HZ,...` | Carrier frequencies to use for binaural amplitude estimation |
 | `--binaural-margin DB` | dB above noise floor for binaural audibility (default: 12) |
 | `--binaural-ceiling DB` | Max dB below the mix for binaural voices (default: 20) |
-| `--profile NAME` | Psychoacoustic weighting profile (optional). Choices: `astral`, `gamma_sync`, `schumann`, `healing`, `focus`, `deep` |
+| `--profile NAME` | Psychoacoustic weighting profile (optional). Choices: `astral`, `gamma_sync`, `schumann`, `healing`, `focus`, `deep`. See profiles table in [`analyze-bg`](#analyze-bg) for intent and effect of each. |
 | `--gear NAME` | Hardware correction profile (default: `hifi`). Choices: `airpods`, `earbuds`, `cheap`, `studio`, `open_back`, `hifi` |
 
 Without `--profile`, all binaural voices get the same amplitude — the same behaviour as before. The profile is purely additive.

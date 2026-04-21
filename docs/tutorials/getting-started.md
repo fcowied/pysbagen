@@ -254,7 +254,18 @@ pysbagen apply-bg-levels rain.ogg first.sbg -o first-balanced.sbg --carriers 100
 
 The patched file will have `mix/120.0`, `pink/6.0`, and any `100+N/...` voices updated to `100+N/2.4`.
 
-If you're building a session with a specific intent — a deep theta drop, a healing sequence, focus work — you can go one step further and shape the binaural amplitude by carrier frequency. Pass a `PsychoacousticOptimizer` to `analyze_background` and each carrier gets its own level instead of one shared value:
+If you're building a session with a specific intent — a deep theta drop, a healing sequence, focus work — you can go one step further and shape the binaural amplitude by carrier frequency. Pass a `PsychoacousticOptimizer` to `analyze_background` and each carrier gets its own level instead of one shared value.
+
+Available profiles and their effects:
+
+| Profile | Intent / Effect | Frequency emphasis |
+|---|---|---|
+| `deep` | Theta / delta — deep meditation, sleep onset | Exponential decay; strongest below 100 Hz |
+| `healing` | Pythagorean harmonic resonance — relaxation, restoration | Peaks at 60 / 120 / 240 Hz |
+| `focus` | Sustained attention — reading, writing, quiet work | Log-Gaussian centered at 450 Hz |
+| `gamma_sync` | Cognitive activation — energetic or rhythmic sessions | Log-Gaussian centered at 440 Hz; sub-100 Hz cut |
+| `schumann` | Earth resonance harmonics — grounding, nature sessions | Peaks at 73.8 / 147.6 / 221.4 Hz |
+| `astral` | Dissociative / expansive states — spiritual sessions | Dual peak: 50 Hz (body resonance) + 320 Hz (clarity) |
 
 ```python
 from pysbagen.analysis.psychoacoustic import PsychoacousticOptimizer
