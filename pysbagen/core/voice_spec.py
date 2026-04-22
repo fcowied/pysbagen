@@ -1,7 +1,6 @@
 """Voice specification for a channel."""
 
 from dataclasses import dataclass
-from typing import Optional
 
 from pysbagen.core.voice import VoiceType
 

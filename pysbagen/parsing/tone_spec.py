@@ -1,9 +1,9 @@
 """Tone specification parser."""
 
 import re
-from typing import List, Optional
+from typing import List
 
-from pysbagen.core.voice_spec import Voice, VoiceType
+from pysbagen.core.voice_spec import Voice
 
 
 class ToneSpecParser:

@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass, field
 
+from pysbagen._core.constants import CONSTANTS
 from pysbagen.core.voice_spec import Voice, VoiceType
 
 
@@ -37,8 +38,6 @@ class Channel:
             rate: Sample rate in Hz
             trigger: If True, trigger bells on voice type change
         """
-        from pysbagen._core.constants import CONSTANTS
-
         typ_changed = self.voice.typ != voice.typ
         self.voice = voice
         self.amp = voice.amp

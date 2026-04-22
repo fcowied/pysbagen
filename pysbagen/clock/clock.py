@@ -1,7 +1,6 @@
 """Clock classes for timing."""
 
 import time
-from typing import Optional
 
 
 class SystemClock:

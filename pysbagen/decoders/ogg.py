@@ -1,7 +1,5 @@
 """OGG audio decoder with looper support."""
 
-import re
-import struct
 import numpy as np
 from typing import Optional, List
 

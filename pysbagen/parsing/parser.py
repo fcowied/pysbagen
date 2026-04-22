@@ -3,7 +3,7 @@
 import argparse
 import re
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple, Union
+from typing import Dict, List, Optional, Union
 
 from pysbagen._core.constants import CONSTANTS
 from pysbagen.core.period import FadeMode, Period, correct_periods

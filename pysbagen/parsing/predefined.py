@@ -23,7 +23,6 @@ BRAINWAVE_STATES: Dict[str, Dict[str, float]] = {
 }
 
 BEAT_TARGETS = [4.4, 3.7, 3.1, 2.5, 2.0, 1.5, 1.2, 0.9, 0.7, 0.5, 0.4, 0.3]
-STEP_LENGTHS = {"s": 1, "k": 1, "default": 3}
 
 
 @dataclass

@@ -1,6 +1,6 @@
 """Period class for sequence timing."""
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import List, Optional
 
 from pysbagen.core.voice_spec import Voice, VoiceType

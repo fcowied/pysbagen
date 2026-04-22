@@ -8,7 +8,6 @@ from pysbagen._core.constants import CONSTANTS
 from pysbagen._core.pink_noise import PinkNoiseGenerator
 from pysbagen._core.sine_table import get_sine_table
 from pysbagen.core.channel import Channel
-from pysbagen.core.period import FadeMode
 from pysbagen.core.sequence import Sequence
 from pysbagen.core.voice_spec import Voice, VoiceType
 
