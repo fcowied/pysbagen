@@ -280,7 +280,75 @@ def parse_args(args: Optional[List[str]] = None) -> argparse.Namespace:
     )
     parser.add_argument("sequence_file", nargs="?", help="Sequence file (.sbg) to play")
 
+    # Spatial audio (HRTF-based 3D spatialization of background audio)
+    parser.add_argument(
+        "--spatial-azimuth", type=float, default=None, metavar="DEG",
+        help="Horizontal angle of background in degrees (0=front, 90=right, 180=back, 270=left)",
+    )
+    parser.add_argument(
+        "--spatial-elevation", type=float, default=None, metavar="DEG",
+        help="Vertical angle of background in degrees (0=horizon, 90=above, -90=below)",
+    )
+    parser.add_argument(
+        "--spatial-distance", type=float, default=1.0, metavar="M",
+        help="Distance of background source in metres (affects gain, default: 1.0)",
+    )
+    parser.add_argument(
+        "--spatial-trajectory", type=str, default=None, metavar="WAYPOINTS",
+        help=(
+            "Animated background trajectory. Format: "
+            "\"<time_s>s:<azimuth>,<elevation>,<distance> ...\" "
+            "e.g. \"0s:0,0,3 60s:90,0,2 120s:180,0,3\""
+        ),
+    )
+    parser.add_argument(
+        "--spatial-hrtf", type=str, default="kemar", metavar="DATASET",
+        help="HRTF dataset name (default: kemar)",
+    )
+
     return parser.parse_args(args)
+
+
+def _parse_trajectory(spec: str):
+    """Parse --spatial-trajectory string into a list of (time_s, az, el, dist) tuples."""
+    waypoints = []
+    for token in spec.strip().split():
+        try:
+            time_part, pos_part = token.split(":", 1)
+            time_s = float(time_part.rstrip("s"))
+            az, el, dist = (float(v) for v in pos_part.split(","))
+            waypoints.append((time_s, az, el, dist))
+        except (ValueError, TypeError) as exc:
+            raise ValueError(
+                f"Invalid trajectory token '{token}'. "
+                "Expected format: <time_s>s:<azimuth>,<elevation>,<distance>"
+            ) from exc
+    return waypoints
+
+
+def _build_soundscape_config(args: argparse.Namespace):
+    """Build a SoundscapeConfig from parsed CLI arguments, or return None."""
+    from pysbagen.spatial.config import SoundscapeConfig
+
+    has_position = args.spatial_azimuth is not None or args.spatial_elevation is not None
+    has_trajectory = bool(args.spatial_trajectory)
+
+    if not has_position and not has_trajectory:
+        return None
+
+    if has_trajectory:
+        try:
+            trajectory = _parse_trajectory(args.spatial_trajectory)
+        except ValueError as exc:
+            raise SystemExit(f"Error parsing --spatial-trajectory: {exc}")
+        return SoundscapeConfig(trajectory=trajectory, hrtf=args.spatial_hrtf)
+
+    return SoundscapeConfig(
+        azimuth=args.spatial_azimuth if args.spatial_azimuth is not None else 0.0,
+        elevation=args.spatial_elevation if args.spatial_elevation is not None else 0.0,
+        distance=args.spatial_distance,
+        hrtf=args.spatial_hrtf,
+    )
 
 
 def parse_time(time_str: str) -> int:
@@ -459,6 +527,26 @@ def main(args: Optional[List[str]] = None) -> int:
             mix_input = OggDecoder(parsed_args.mix, parsed_args.rate)
         else:
             mix_input = WavDecoder(parsed_args.mix, parsed_args.rate)
+
+        try:
+            soundscape = _build_soundscape_config(parsed_args)
+        except Exception as exc:
+            print(f"Error: {exc}", file=sys.stderr)
+            return 1
+
+        if soundscape is not None:
+            try:
+                from pysbagen.spatial.hrtf import HRTFDatabase
+                from pysbagen.spatial.decoder import SpatialDecoder
+            except ImportError:
+                print(
+                    "Error: Spatial audio requires 'sofar' and 'scipy'. "
+                    "Install with: pip install pysbagen[audio]",
+                    file=sys.stderr,
+                )
+                return 1
+            hrtf_db = HRTFDatabase(soundscape.hrtf)
+            mix_input = SpatialDecoder(mix_input, soundscape, parsed_args.rate, hrtf_db)
 
     timeline = Timeline(sequence, clock, mix_input)
 

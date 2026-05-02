@@ -38,12 +38,14 @@ audio = [
     "scipy>=1.9.0",
     "sounddevice>=0.4.0",
     "librosa>=0.10.0",
+    "sofar>=0.4",
 ]
 all = [
     "soundfile>=0.12.0",
     "scipy>=1.9.0",
     "sounddevice>=0.4.0",
     "librosa>=0.10.0",
+    "sofar>=0.4",
     "pytest>=7.0.0",
     "pytest-cov>=4.0.0",
 ]

@@ -39,6 +39,7 @@ from pysbagen.core.timeline import Timeline
 from pysbagen.core.voice_spec import Voice, VoiceType
 from pysbagen.parsing.parser import SBGParser
 from pysbagen.player import ArrayOutput, Player
+from pysbagen.spatial.config import SoundscapeConfig
 
 __version__ = "1.4.5"
 __author__ = "Based on SBaGen by Jim Peters"
@@ -47,6 +48,7 @@ __all__ = [
     # High-level API
     "Player",
     "ArrayOutput",
+    "SoundscapeConfig",
     "play",
     "render",
     "to_array",
@@ -82,6 +84,7 @@ def play(
     duration_s: Optional[float] = None,
     duration_ms: Optional[int] = None,
     quick: Optional[float] = None,
+    soundscape: Optional[SoundscapeConfig] = None,
     verbose: bool = True,
 ) -> None:
     """Play a .sbg file to the system audio device.
@@ -95,13 +98,14 @@ def play(
         duration_s:  Stop after this many seconds.
         duration_ms: Stop after this many milliseconds.
         quick:       Speed multiplier (e.g. 10.0 = 10× real-time).
+        soundscape:  Optional SoundscapeConfig for 3D spatialization of background audio.
         verbose:     Print playback status.
 
     Example::
 
         pysbagen.play("alpha.sbg", mix="rain.ogg")
     """
-    Player(sbg_file, rate=rate, mix=mix, quick=quick).play(
+    Player(sbg_file, rate=rate, mix=mix, quick=quick, soundscape=soundscape).play(
         duration_s=duration_s, duration_ms=duration_ms, verbose=verbose
     )
 
@@ -115,6 +119,7 @@ def render(
     duration_s: Optional[float] = None,
     duration_ms: Optional[int] = None,
     quick: Optional[float] = None,
+    soundscape: Optional[SoundscapeConfig] = None,
     verbose: bool = False,
 ) -> None:
     """Render a .sbg file to a WAV file.
@@ -127,13 +132,14 @@ def render(
         duration_s:  Stop after this many seconds.
         duration_ms: Stop after this many milliseconds.
         quick:       Speed multiplier for faster-than-realtime rendering.
+        soundscape:  Optional SoundscapeConfig for 3D spatialization of background audio.
         verbose:     Print status while rendering.
 
     Example::
 
         pysbagen.render("session.sbg", "output.wav", duration_s=3600)
     """
-    Player(sbg_file, rate=rate, mix=mix, quick=quick).render(
+    Player(sbg_file, rate=rate, mix=mix, quick=quick, soundscape=soundscape).render(
         output_path, duration_s=duration_s, duration_ms=duration_ms, verbose=verbose
     )
 
@@ -146,6 +152,7 @@ def to_array(
     duration_s: Optional[float] = None,
     duration_ms: Optional[int] = None,
     quick: Optional[float] = None,
+    soundscape: Optional[SoundscapeConfig] = None,
     verbose: bool = False,
 ) -> np.ndarray:
     """Render a .sbg file to a numpy array.
@@ -157,6 +164,7 @@ def to_array(
         duration_s:  Stop after this many seconds.
         duration_ms: Stop after this many milliseconds.
         quick:       Speed multiplier for faster-than-realtime rendering.
+        soundscape:  Optional SoundscapeConfig for 3D spatialization of background audio.
         verbose:     Print status while rendering.
 
     Returns:
@@ -167,7 +175,7 @@ def to_array(
         audio = pysbagen.to_array("session.sbg", duration_s=60, quick=100)
         # audio.shape == (2646000, 2)
     """
-    return Player(sbg_file, rate=rate, mix=mix, quick=quick).to_array(
+    return Player(sbg_file, rate=rate, mix=mix, quick=quick, soundscape=soundscape).to_array(
         duration_s=duration_s, duration_ms=duration_ms, verbose=verbose
     )
 

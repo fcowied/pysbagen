@@ -134,6 +134,8 @@ pysbagen -S -m rain.ogg -W -L 1:00:00 -o meditation.wav my-session.sbg
 
 Supported formats: OGG (Vorbis), WAV (PCM), MP3. Requires `pysbagen[audio]`.
 
+To place the background in 3D space, add any of the `--spatial-*` flags described in [3D Soundscaping](#3d-soundscaping).
+
 ### `-q MULT` — Quick mode
 
 Compress time by a factor of MULT. It's great for quickly rendering a long session to a short preview file, or for checking that sequence transitions work the way you expect.
@@ -175,6 +177,155 @@ Play one of the built-in sequences. See [Predefined Sequences](#predefined-seque
 pysbagen -p alpha -L 0:30
 pysbagen -p drop efm+^ -L 0:45
 pysbagen -p slide t20 100+10/60
+```
+
+---
+
+---
+
+## 3D Soundscaping
+
+PySBaGen can spatialise the background audio (`-m FILE`) using an HRTF (Head-Related Transfer Function). The binaural beats are left completely untouched — only the background moves. The result is that your rain, forest, or ambient track can come from a specific point in 3D space and, optionally, move through a trajectory during the session.
+
+**Requires** `pip install pysbagen[audio]`. The MIT KEMAR HRTF dataset (~10 MB) is downloaded once to `~/.cache/pysbagen/hrtf/` on first use.
+
+### Flags
+
+| Flag | Default | Description |
+|------|---------|-------------|
+| `--spatial-azimuth DEG` | — | Horizontal angle: 0=front, 90=right, 180=back, 270=left |
+| `--spatial-elevation DEG` | 0 | Vertical angle: 0=horizon, 90=above, -90=below |
+| `--spatial-distance M` | 1.0 | Distance in metres; gain scales as 1/r |
+| `--spatial-trajectory WAYPOINTS` | — | Animated path (see format below); overrides the above |
+| `--spatial-hrtf DATASET` | kemar | HRTF dataset (only `kemar` is available) |
+
+Spatialization activates only when `-m FILE` is also provided. `--spatial-azimuth` alone is enough to trigger it.
+
+### Coordinate system
+
+```
+               elevation +90° (above)
+                      |
+                      |
+    270° (left) ------+------ 90° (right)   ← azimuth
+                      |
+                      |
+               elevation -90° (below)
+
+azimuth 0° = directly in front    distance 1.0m = reference gain
+```
+
+### Fixed position examples
+
+**Reference — neutral, no audible spatial effect:**
+
+```bash
+pysbagen -S -m rain.ogg --spatial-azimuth 0 --spatial-elevation 0 -L 0:30 -W -o out.wav session.sbg
+```
+
+---
+
+**Right of field** — background comes from 90° right, 1.5 m away. Classic stereo positioning, wide and natural:
+
+```bash
+pysbagen -S -m rain.ogg \
+  --spatial-azimuth 90 --spatial-elevation 0 --spatial-distance 1.5 \
+  -L 0:30 -W -o right.wav session.sbg
+```
+
+---
+
+**Dome — rain from above** — background at 60° elevation, 2 m away. Gives the feeling of rain falling overhead; works especially well with rain and waterfall files:
+
+```bash
+pysbagen -S -m rain.ogg \
+  --spatial-azimuth 0 --spatial-elevation 60 --spatial-distance 2 \
+  -L 0:30 -W -o dome.wav session.sbg
+```
+
+---
+
+**Distant behind** — background at 180°, 4 m away. The sound is far and behind you — very open, expansive feel, good for outdoor nature sessions:
+
+```bash
+pysbagen -S -m forest.ogg \
+  --spatial-azimuth 180 --spatial-elevation -5 --spatial-distance 4 \
+  -L 0:30 -W -o behind.wav session.sbg
+```
+
+---
+
+**Intimate overhead** — background very close (0.8 m) and high above (80°). The sound wraps tightly around the top of your head — enveloping, cocoon-like, suited for sleep induction:
+
+```bash
+pysbagen -S -m rain.ogg \
+  --spatial-azimuth 0 --spatial-elevation 80 --spatial-distance 0.8 \
+  -L 0:30 -W -o cocoon.wav session.sbg
+```
+
+---
+
+### Trajectory format
+
+`--spatial-trajectory` takes a space-separated list of waypoints:
+
+```
+"<time_s>s:<azimuth>,<elevation>,<distance>  ..."
+```
+
+- Time is in seconds, with an `s` suffix
+- The position at each chunk is linearly interpolated between the two surrounding waypoints
+- Minimum 2 waypoints required
+- Waypoints are automatically sorted by time
+
+### Trajectory examples
+
+**Slow orbit** — background completes one full 360° revolution over 10 minutes. Very meditative, subtle sense of movement:
+
+```bash
+pysbagen -S -m rain.ogg \
+  --spatial-trajectory "0s:0,0,2 150s:90,0,2 300s:180,0,2 450s:270,0,2 600s:0,0,2" \
+  -L 10:00 -W -o orbit.wav session.sbg
+```
+
+---
+
+**Pendulum** — background swings gently from left to right and back every 4 minutes. Hypnotic, rhythmic:
+
+```bash
+pysbagen -S -m rain.ogg \
+  --spatial-trajectory "0s:270,0,2 120s:0,0,2 240s:90,0,2 360s:0,0,2 480s:270,0,2" \
+  -L 30:00 -W -o pendulum.wav session.sbg
+```
+
+---
+
+**Receding into the distance** — background starts at 1 m and slowly drifts to 6 m over 5 minutes. Creates a sense of sinking inward or the world fading away — ideal for sleep or deep meditation transitions:
+
+```bash
+pysbagen -S -m forest.ogg \
+  --spatial-trajectory "0s:0,0,1 300s:0,0,6" \
+  -L 10:00 -W -o recede.wav session.sbg
+```
+
+---
+
+**Descending from above** — background starts overhead (60°) and slowly settles to the horizon (0°) over 10 minutes. Matches sessions where you're meant to "arrive" or ground after a expansive opening:
+
+```bash
+pysbagen -S -m rain.ogg \
+  --spatial-trajectory "0s:0,60,2 600s:0,0,2" \
+  -L 10:00 -W -o descend.wav session.sbg
+```
+
+---
+
+**Wandering** — irregular waypoints that trace an organic path through the sound field. Mimics listening in a natural environment where sounds have no fixed direction:
+
+```bash
+pysbagen -S -m forest.ogg \
+  --spatial-trajectory "0s:0,0,2 90s:45,20,1.5 180s:180,10,3 270s:270,-10,2 360s:0,0,2" \
+  -L 30:00 -W -o wander.wav session.sbg
 ```
 
 ---

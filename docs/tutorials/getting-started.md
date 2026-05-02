@@ -339,7 +339,90 @@ pysbagen -S -m rain-loop.ogg -W -L 1:00:00 -o session.wav first.sbg
 
 ---
 
-## 9. Putting It All Together
+## 9. 3D Soundscaping
+
+Once you have a background file, you can go beyond flat stereo and place it at a specific position in 3D space using an HRTF. The binaural beats remain centred and unchanged; only the background (`-m`) is processed.
+
+**Requires** `pip install pysbagen[audio]`. The MIT KEMAR HRTF dataset (~10 MB) downloads automatically on first use.
+
+### The coordinate system
+
+```
+               elevation +90° (above)
+                      |
+    270° (left) ------+------ 90° (right)
+                      |
+               elevation -90° (below)
+
+azimuth 0° = directly in front
+```
+
+### Fixed position
+
+The simplest use is a fixed position for the background. Just add `--spatial-azimuth` (and optionally `--spatial-elevation`, `--spatial-distance`) to any command that uses `-m`:
+
+```bash
+# Rain 90° to the right, 2 m away
+pysbagen -S -m rain.ogg \
+  --spatial-azimuth 90 --spatial-distance 2 \
+  -L 0:30 -W -o right.wav first.sbg
+
+# Rain from overhead (60° up), 2 m
+pysbagen -S -m rain.ogg \
+  --spatial-azimuth 0 --spatial-elevation 60 --spatial-distance 2 \
+  -L 0:30 -W -o dome.wav first.sbg
+```
+
+In Python:
+
+```python
+from pysbagen import Player, SoundscapeConfig
+
+sc = SoundscapeConfig(azimuth=90, elevation=0, distance=2.0)
+Player("first.sbg", mix="rain.ogg", soundscape=sc).render("right.wav", duration_s=1800)
+```
+
+### Animated trajectory
+
+`--spatial-trajectory` lets the background move through a path over time. The format is `<time_s>s:<azimuth>,<elevation>,<distance>` separated by spaces:
+
+```bash
+# Background slowly orbits over 10 minutes
+pysbagen -S -m rain.ogg \
+  --spatial-trajectory "0s:0,0,2 150s:90,0,2 300s:180,0,2 450s:270,0,2 600s:0,0,2" \
+  -L 10:00 -W -o orbit.wav first.sbg
+```
+
+In Python, pass a list of `(time_s, azimuth, elevation, distance)` tuples:
+
+```python
+from pysbagen import Player, SoundscapeConfig
+
+sc = SoundscapeConfig(trajectory=[
+    (0,   0,   0, 2.0),   # front
+    (150, 90,  0, 2.0),   # right
+    (300, 180, 0, 2.0),   # behind
+    (450, 270, 0, 2.0),   # left
+    (600, 0,   0, 2.0),   # front again
+])
+Player("first.sbg", mix="rain.ogg", soundscape=sc).render("orbit.wav", duration_s=600)
+```
+
+### A few profiles worth trying
+
+| Effect | Key settings |
+|--------|-------------|
+| Rain from above | `azimuth=0, elevation=60, distance=2` |
+| Distant forest behind | `azimuth=180, elevation=-5, distance=4` |
+| Intimate overhead | `azimuth=0, elevation=80, distance=0.8` |
+| Slow orbit | trajectory: front → right → back → left → front |
+| Receding distance | trajectory: `(0, 0, 0, 1.0)` → `(300, 0, 0, 6.0)` |
+
+See [3D Soundscaping in the CLI Reference](../user-guide/cli.md#3d-soundscaping) for the full set of profiles and trajectory presets, and [SoundscapeConfig in the API Reference](../api/reference.md#soundscapeconfig) for all parameters.
+
+---
+
+## 11. Putting It All Together
 
 Here's a complete 1-hour meditation session — bell cue, ease into alpha, drop to theta, return gently to alpha, then out:
 
@@ -398,7 +481,7 @@ pysbagen -q 60 -W -o preview.wav meditation.sbg
 
 ---
 
-## 10. Tips
+## 12. Tips
 
 ### Amplitude Balancing
 

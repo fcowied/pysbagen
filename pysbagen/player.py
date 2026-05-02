@@ -4,9 +4,12 @@ from __future__ import annotations
 
 import tempfile
 import os
-from typing import List, Optional
+from typing import TYPE_CHECKING, List, Optional
 
 import numpy as np
+
+if TYPE_CHECKING:
+    from pysbagen.spatial.config import SoundscapeConfig
 
 from pysbagen.clock.clock import PlaybackClock
 from pysbagen.core.sequence import Sequence
@@ -58,6 +61,12 @@ class Player:
         # With background audio
         player = Player("session.sbg", mix="background.ogg", rate=44100)
         player.render("output.wav", duration_s=1800)
+
+        # With 3D spatialization
+        from pysbagen.spatial.config import SoundscapeConfig
+        sc = SoundscapeConfig(azimuth=90, elevation=15, distance=2.0)
+        player = Player("session.sbg", mix="rain.ogg", soundscape=sc)
+        player.render("output.wav")
     """
 
     def __init__(
@@ -67,20 +76,24 @@ class Player:
         rate: int = 44100,
         mix: Optional[str] = None,
         quick: Optional[float] = None,
+        soundscape: Optional["SoundscapeConfig"] = None,
     ):
         """
         Args:
-            sbg_file: Path to a .sbg sequence file.
-            rate:     Sample rate in Hz (default 44100).
-            mix:      Path to background audio file (OGG/WAV/MP3).
-            quick:    Speed multiplier (e.g. 10.0 = 10x faster than real-time).
-                      None means real-time (system clock).
+            sbg_file:   Path to a .sbg sequence file.
+            rate:       Sample rate in Hz (default 44100).
+            mix:        Path to background audio file (OGG/WAV/MP3).
+            quick:      Speed multiplier (e.g. 10.0 = 10x faster than real-time).
+                        None means real-time (system clock).
+            soundscape: Optional SoundscapeConfig for HRTF-based 3D spatialization of
+                        the background audio. None means no spatialization (default).
         """
         from pysbagen.parsing.parser import SBGParser
 
         self._rate = rate
         self._mix_path = mix
         self._quick = quick
+        self._soundscape = soundscape
 
         parser = SBGParser()
         self._sequence = parser.parse_file(sbg_file)
@@ -98,12 +111,13 @@ class Player:
         rate: int = 44100,
         mix: Optional[str] = None,
         quick: Optional[float] = None,
+        soundscape: Optional["SoundscapeConfig"] = None,
     ) -> "Player":
         """Create a Player from SBG-formatted text instead of a file.
 
         Args:
-            sbg_text: SBG sequence as a string.
-            rate, mix, quick: Same as __init__.
+            sbg_text:   SBG sequence as a string.
+            rate, mix, quick, soundscape: Same as __init__.
         """
         # Write to a temp file so the existing parser can handle it normally
         with tempfile.NamedTemporaryFile(
@@ -112,7 +126,7 @@ class Player:
             f.write(sbg_text)
             tmp_path = f.name
         try:
-            instance = cls(tmp_path, rate=rate, mix=mix, quick=quick)
+            instance = cls(tmp_path, rate=rate, mix=mix, quick=quick, soundscape=soundscape)
         finally:
             os.unlink(tmp_path)
         return instance
@@ -125,19 +139,22 @@ class Player:
         rate: int = 44100,
         mix: Optional[str] = None,
         quick: Optional[float] = None,
+        soundscape: Optional["SoundscapeConfig"] = None,
     ) -> "Player":
         """Create a Player from an existing Sequence object.
 
         Args:
-            sequence: Sequence object to render or play.
-            rate:     Sample rate in Hz (default 44100).
-            mix:      Path to background audio file (OGG/WAV/MP3).
-            quick:    Speed multiplier for faster-than-realtime playback.
+            sequence:   Sequence object to render or play.
+            rate:       Sample rate in Hz (default 44100).
+            mix:        Path to background audio file (OGG/WAV/MP3).
+            quick:      Speed multiplier for faster-than-realtime playback.
+            soundscape: Optional SoundscapeConfig for HRTF-based spatialization.
         """
         instance = cls.__new__(cls)
         instance._rate = rate
         instance._mix_path = mix
         instance._quick = quick
+        instance._soundscape = soundscape
         instance._sequence = sequence
 
         file_opts = sequence.file_options
@@ -179,8 +196,17 @@ class Player:
 
         ext = self._mix_path.lower().rsplit(".", 1)[-1]
         if ext == "ogg":
-            return OggDecoder(self._mix_path, self._rate)
-        return WavDecoder(self._mix_path, self._rate)
+            decoder = OggDecoder(self._mix_path, self._rate)
+        else:
+            decoder = WavDecoder(self._mix_path, self._rate)
+
+        if self._soundscape is not None:
+            from pysbagen.spatial.hrtf import HRTFDatabase
+            from pysbagen.spatial.decoder import SpatialDecoder
+            hrtf_db = HRTFDatabase(self._soundscape.hrtf)
+            return SpatialDecoder(decoder, self._soundscape, self._rate, hrtf_db)
+
+        return decoder
 
     def _make_clock(self):
         # Python API always starts from the beginning of the sequence

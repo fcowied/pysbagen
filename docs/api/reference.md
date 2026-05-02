@@ -10,6 +10,10 @@ Everything you can do from Python. This page covers the full API — from high-l
 pysbagen/
 ├── __init__.py          # play(), render(), to_array(), play_spec()
 ├── player.py           # Player class
+├── spatial/
+│   ├── config.py           # SoundscapeConfig
+│   ├── hrtf.py             # HRTFDatabase
+│   └── decoder.py          # SpatialDecoder
 └── analysis/
     ├── audio_type.py       # classify_file(), AudioProfile
     ├── background.py       # analyze_background(), apply_to_sbg(), patch_sbg_content()
@@ -38,6 +42,7 @@ pysbagen.play(
     duration_s: Optional[float] = None,
     duration_ms: Optional[int] = None,
     quick: float = 1,
+    soundscape: Optional[SoundscapeConfig] = None,
     verbose: bool = False,
 ) -> None
 ```
@@ -52,6 +57,7 @@ pysbagen.play(
 | `duration_s` | `float \| None` | Playback duration in seconds |
 | `duration_ms` | `int \| None` | Playback duration in milliseconds |
 | `quick` | `float` | Speed multiplier (1 = real-time, 100 = 100× faster) |
+| `soundscape` | `SoundscapeConfig \| None` | 3D spatialization for the background audio (see [SoundscapeConfig](#soundscapeconfig)) |
 | `verbose` | `bool` | Print status messages during playback |
 
 Requires `pysbagen[audio]` (sounddevice).
@@ -60,9 +66,14 @@ Requires `pysbagen[audio]` (sounddevice).
 
 ```python
 import pysbagen
+from pysbagen import SoundscapeConfig
 
 # Play for 30 minutes with background audio
 pysbagen.play("session.sbg", mix="rain.ogg", duration_s=1800)
+
+# Background rain from the right, 2 metres away
+sc = SoundscapeConfig(azimuth=90, elevation=0, distance=2.0)
+pysbagen.play("session.sbg", mix="rain.ogg", soundscape=sc, duration_s=1800)
 ```
 
 ---
@@ -81,6 +92,7 @@ pysbagen.render(
     duration_s: Optional[float] = None,
     duration_ms: Optional[int] = None,
     quick: float = 1,
+    soundscape: Optional[SoundscapeConfig] = None,
     verbose: bool = False,
 ) -> None
 ```
@@ -96,18 +108,27 @@ pysbagen.render(
 | `duration_s` | `float \| None` | Render duration in seconds |
 | `duration_ms` | `int \| None` | Render duration in milliseconds |
 | `quick` | `float` | Speed multiplier |
+| `soundscape` | `SoundscapeConfig \| None` | 3D spatialization for the background audio |
 | `verbose` | `bool` | Print status messages |
 
 **Example:**
 
 ```python
 import pysbagen
+from pysbagen import SoundscapeConfig
 
 # Render 1 hour to WAV
 pysbagen.render("session.sbg", "output.wav", duration_s=3600)
 
 # Quick render at 100× speed for testing
 pysbagen.render("session.sbg", "preview.wav", duration_s=3600, quick=100)
+
+# Render with background from above, slowly descending to horizon
+sc = SoundscapeConfig(trajectory=[
+    (0,    0, 60, 2.0),   # start: overhead
+    (3600, 0,  0, 2.0),   # end:   horizon (1 hour)
+])
+pysbagen.render("session.sbg", "immersive.wav", mix="rain.ogg", soundscape=sc, duration_s=3600)
 ```
 
 ---
@@ -125,6 +146,7 @@ pysbagen.to_array(
     duration_s: Optional[float] = None,
     duration_ms: Optional[int] = None,
     quick: float = 1,
+    soundscape: Optional[SoundscapeConfig] = None,
     verbose: bool = False,
 ) -> np.ndarray
 ```
@@ -138,6 +160,7 @@ With `rate=44100` and `duration_s=60`, the returned array has shape `(2646000, 2
 ```python
 import pysbagen
 import matplotlib.pyplot as plt
+from pysbagen import SoundscapeConfig
 
 audio = pysbagen.to_array("session.sbg", duration_s=60, quick=100)
 print(audio.shape)   # (2646000, 2)
@@ -147,6 +170,16 @@ print(audio.dtype)   # float32
 plt.specgram(audio[:, 0], Fs=44100, NFFT=4096)
 plt.title("Left channel spectrogram")
 plt.show()
+
+# With orbiting background
+sc = SoundscapeConfig(trajectory=[
+    (0,   0,   0, 2.0),
+    (15,  90,  0, 2.0),
+    (30,  180, 0, 2.0),
+    (45,  270, 0, 2.0),
+    (60,  0,   0, 2.0),
+])
+audio_spatial = pysbagen.to_array("session.sbg", mix="rain.ogg", soundscape=sc, duration_s=60, quick=100)
 ```
 
 ---
@@ -201,10 +234,8 @@ Player(
     *,
     rate: int = 44100,
     mix: Optional[str] = None,
-    duration_s: Optional[float] = None,
-    duration_ms: Optional[int] = None,
     quick: float = 1,
-    verbose: bool = False,
+    soundscape: Optional[SoundscapeConfig] = None,
 )
 ```
 
@@ -215,17 +246,20 @@ Player(
 | `sbg_file` | `str` | Path to `.sbg` file |
 | `rate` | `int` | Sample rate in Hz |
 | `mix` | `str \| None` | Path to background audio file |
-| `duration_s` | `float \| None` | Duration in seconds |
-| `duration_ms` | `int \| None` | Duration in milliseconds |
 | `quick` | `float` | Speed multiplier |
-| `verbose` | `bool` | Print status |
+| `soundscape` | `SoundscapeConfig \| None` | 3D spatialization for the background audio. `None` (default) leaves the existing pipeline unchanged — no overhead. |
 
 **Example:**
 
 ```python
-from pysbagen import Player
+from pysbagen import Player, SoundscapeConfig
 
 player = Player("session.sbg", mix="rain.ogg", quick=100)
+
+# With fixed spatial position
+sc = SoundscapeConfig(azimuth=270, elevation=0, distance=2.0)  # rain from the left
+player = Player("session.sbg", mix="rain.ogg", soundscape=sc)
+player.render("output.wav", duration_s=3600)
 ```
 
 ---
@@ -392,6 +426,226 @@ output = ArrayOutput(sample_rate=44100)
 timeline.play(output, duration_ms=60000)
 audio = output.result()
 print(audio.shape)   # (2646000, 2)
+```
+
+---
+
+---
+
+## `SoundscapeConfig`
+
+Configures HRTF-based 3D spatialization for the background audio (`mix`). The binaural beats are never affected — only the background file is processed.
+
+```python
+from pysbagen import SoundscapeConfig
+```
+
+Implemented in `pysbagen/spatial/config.py`. Requires `pip install pysbagen[audio]` (`sofar`, `scipy`). On first use the MIT KEMAR HRTF dataset (~10 MB) is downloaded to `~/.cache/pysbagen/hrtf/kemar.sofa`.
+
+### Constructor
+
+```python
+SoundscapeConfig(
+    azimuth: float = 0.0,
+    elevation: float = 0.0,
+    distance: float = 1.0,
+    trajectory: list[tuple[float, float, float, float]] | None = None,
+    hrtf: str = "kemar",
+)
+```
+
+**Parameters:**
+
+| Parameter | Type | Default | Description |
+|-----------|------|---------|-------------|
+| `azimuth` | `float` | `0.0` | Horizontal angle in degrees. 0=front, 90=right, 180=back, 270=left. Must be in `[0, 360)`. |
+| `elevation` | `float` | `0.0` | Vertical angle in degrees. 0=horizon, 90=directly above, −90=below. Must be in `[−90, 90]`. |
+| `distance` | `float` | `1.0` | Source distance in metres. Gain scales as 1/r. Must be > 0. |
+| `trajectory` | `list[tuple] \| None` | `None` | Animated path: list of `(time_s, azimuth, elevation, distance)` waypoints. When set, overrides `azimuth`, `elevation`, `distance`. Minimum 2 waypoints; sorted by time automatically. |
+| `hrtf` | `str` | `"kemar"` | HRTF dataset. Only `"kemar"` (MIT KEMAR) is supported. |
+
+`SoundscapeConfig` validates all parameters at construction time and raises `ValueError` for out-of-range values.
+
+### Coordinate system
+
+```
+               elevation +90° (above)
+                      |
+                      |
+    270° (left) ------+------ 90° (right)   ← azimuth
+                      |
+                      |
+               elevation -90° (below)
+
+azimuth 0° = directly in front of the listener
+distance in metres; gain = 1 / max(distance, 0.1)
+```
+
+---
+
+### Fixed position profiles
+
+These are ready-to-use starting points. Adjust to taste.
+
+#### Reference (flat stereo)
+
+No perceptible spatial processing. Equivalent to not using soundscaping at all:
+
+```python
+sc = SoundscapeConfig(azimuth=0, elevation=0, distance=1.0)
+```
+
+---
+
+#### Right of field
+
+Background comes from 90° right, 1.5 m away. Wide and natural; the binaural beats remain centred:
+
+```python
+sc = SoundscapeConfig(azimuth=90, elevation=0, distance=1.5)
+```
+
+---
+
+#### Dome — precipitation from above
+
+Background elevated at 60°, 2 m away. Rain or waterfall feels like it's falling from overhead — immersive without being disorienting:
+
+```python
+sc = SoundscapeConfig(azimuth=0, elevation=60, distance=2.0)
+```
+
+---
+
+#### Distant behind
+
+Background at 180° and 4 m away, slightly below horizon (−5°). The sound recedes behind you — very open, expansive. Works well for forest or ocean ambient:
+
+```python
+sc = SoundscapeConfig(azimuth=180, elevation=-5, distance=4.0)
+```
+
+---
+
+#### Intimate overhead — cocoon / sleep
+
+Background very close (0.8 m) and high (80°). The sound envelops the top of your head — tight, womb-like. Suited for sleep induction or deep delta sessions:
+
+```python
+sc = SoundscapeConfig(azimuth=0, elevation=80, distance=0.8)
+```
+
+---
+
+### Trajectory profiles
+
+Each waypoint is `(time_s, azimuth, elevation, distance)`. Position is linearly interpolated between adjacent waypoints.
+
+#### Slow orbit
+
+Background completes a full 360° revolution over 10 minutes. Very meditative; the movement is slow enough to be subliminal on shorter loops:
+
+```python
+sc = SoundscapeConfig(trajectory=[
+    (0,   0,   0, 2.0),   # front
+    (150, 90,  0, 2.0),   # right
+    (300, 180, 0, 2.0),   # behind
+    (450, 270, 0, 2.0),   # left
+    (600, 0,   0, 2.0),   # front again
+])
+```
+
+---
+
+#### Pendulum
+
+Background swings between left and right every 4 minutes. Hypnotic, rhythmic:
+
+```python
+sc = SoundscapeConfig(trajectory=[
+    (0,   270, 0, 2.0),   # start: left
+    (120, 0,   0, 2.0),   # centre
+    (240, 90,  0, 2.0),   # right
+    (360, 0,   0, 2.0),   # centre
+    (480, 270, 0, 2.0),   # left again
+])
+```
+
+---
+
+#### Receding into the distance
+
+Background starts close (1 m) and slowly drifts to 6 m over 5 minutes. Creates a sense of the world fading away — ideal for sleep transitions or the final phase of a drop:
+
+```python
+sc = SoundscapeConfig(trajectory=[
+    (0,   0, 0, 1.0),
+    (300, 0, 0, 6.0),
+])
+```
+
+---
+
+#### Descending from above
+
+Background starts overhead (60°) and settles to the horizon (0°) over 10 minutes. Pairs well with sessions that begin with an expansive opening and then deepen:
+
+```python
+sc = SoundscapeConfig(trajectory=[
+    (0,   0, 60, 2.0),   # overhead
+    (600, 0,  0, 2.0),   # horizon
+])
+```
+
+---
+
+#### Wandering
+
+Organic, irregular path through the sound field. Mimics being in a natural environment where no direction is privileged:
+
+```python
+sc = SoundscapeConfig(trajectory=[
+    (0,   0,   0,   2.0),
+    (90,  45,  20,  1.5),
+    (180, 180, 10,  3.0),
+    (270, 270, -10, 2.0),
+    (360, 0,   0,   2.0),
+])
+```
+
+---
+
+### Full Python examples
+
+```python
+import pysbagen
+from pysbagen import SoundscapeConfig, Player
+
+# --- Fixed position ---
+sc = SoundscapeConfig(azimuth=90, elevation=15, distance=2.0)
+pysbagen.render("session.sbg", "right.wav", mix="rain.ogg", soundscape=sc, duration_s=3600)
+
+# --- Trajectory ---
+sc = SoundscapeConfig(trajectory=[
+    (0,    0,   0, 2.0),
+    (1800, 180, 0, 2.0),
+    (3600, 0,   0, 2.0),
+])
+pysbagen.render("session.sbg", "sweep.wav", mix="rain.ogg", soundscape=sc, duration_s=3600)
+
+# --- Via Player ---
+player = Player("session.sbg", mix="rain.ogg", soundscape=SoundscapeConfig(azimuth=270))
+player.render("left.wav", duration_s=1800)
+
+# --- Inspect the audio ---
+audio = pysbagen.to_array(
+    "session.sbg",
+    mix="rain.ogg",
+    soundscape=SoundscapeConfig(azimuth=90),
+    duration_s=10,
+    quick=100,
+)
+print(audio.shape)  # (441000, 2)
 ```
 
 ---
