@@ -37,14 +37,39 @@ Binaural beat tone. Plays a different frequency in each ear, creating a perceive
 ```
 Left ear frequency:  carrier + beat/2 Hz
 Right ear frequency: carrier - beat/2 Hz
-Beat frequency:      beat Hz
+Beat frequency:      |beat| Hz
 ```
 
 **Example:**
 ```python
-# 200Hz carrier with 10Hz beat = 195Hz left, 205Hz right, perceived 10Hz beat
+from pysbagen.core.voice_spec import Voice
+
+# 200 Hz center, +10 Hz spacing: 205 Hz left, 195 Hz right.
 voice = Voice.binaural(carrier=200, beat=10, amp_percent=100)
 ```
+
+With `beat=-10`, the left channel gets 195 Hz and the right gets 205 Hz.
+Both settings give a 10 Hz difference. Check each channel separately to catch a stereo swap.
+
+<details>
+<summary>Expected channels for the +10 Hz example (Turtle)</summary>
+
+To compare the settings with another generator, save this [SSTIM](https://w3id.org/sstim/exposure)
+example as `stereo.ttl`. It assumes ordinary stereo headphones with the left channel routed to the left ear.
+
+```turtle
+@prefix ex: <https://w3id.org/sstim/exposure#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+
+<#left> a ex:StimulusChannel ; rdfs:label "Left" ;
+    ex:hasBodyPlacement ex:placementEarLeft ; ex:hasCarrierFrequencyHz 205.0 ;
+    ex:deliveryMedium ex:mediumAirConductedSound ; ex:perceivedModality ex:modalityAuditory .
+<#right> a ex:StimulusChannel ; rdfs:label "Right" ;
+    ex:hasBodyPlacement ex:placementEarRight ; ex:hasCarrierFrequencyHz 195.0 ;
+    ex:deliveryMedium ex:mediumAirConductedSound ; ex:perceivedModality ex:modalityAuditory .
+```
+
+</details>
 
 ### Brainwave Frequency Bands
 
