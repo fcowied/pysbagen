@@ -2,6 +2,11 @@
 
 import numpy as np
 
+try:
+    from pysbagen._core._noise import block as _native_block
+except ImportError:
+    _native_block = None
+
 # Constants matching C's sbagen.c noise2() implementation
 NS_BANDS = 9
 NS_ADJ = 12
@@ -82,4 +87,13 @@ class PinkNoiseGenerator:
 
     def generate_block(self, n: int) -> np.ndarray:
         """Generate a block of n samples as a numpy int64 array."""
-        return np.array([self.next_sample() for _ in range(n)], dtype=np.int64)
+        if _native_block is None or n <= 0:
+            return np.array([self.next_sample() for _ in range(n)], dtype=np.int64)
+
+        # Only the low nine offset bits affect band updates. Preserve the
+        # unbounded Python counter for subsequent single-sample calls.
+        data, self._seed = _native_block(
+            n, self._seed % RAND_MOD, self._off & 511, self._val, self._inc
+        )
+        self._off += n
+        return np.frombuffer(data, dtype=np.int64)

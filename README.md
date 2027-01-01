@@ -65,6 +65,24 @@ This pulls in soundfile (for audio I/O), scipy, sounddevice (for playback), and 
 
 ---
 
+### Faster rendering
+
+With a C compiler and Python development headers, `pip install .` builds an
+optional native pink noise generator. The ordinary Python implementation
+remains available when compilation is unavailable. Both paths maintain the
+same generator state between blocks and individual samples.
+
+When running directly from a checkout, build the extension for the current
+Python interpreter and verify which implementation will run.
+
+```sh
+python setup.py build_ext --inplace
+python -c "from pysbagen._core.pink_noise import _native_block; print('native' if _native_block else 'python')"
+```
+
+The extension uses only the Python C API. Rebuild it after changing
+`pysbagen/_core/_noise.c` or switching Python versions.
+
 ## Quick Start — CLI
 
 The quickest way to hear something is with **immediate mode** — just tell PySBaGen what to play, no file needed:

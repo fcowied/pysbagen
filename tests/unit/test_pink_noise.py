@@ -137,3 +137,31 @@ def test_spectral_slope_better_than_old_voss():
         f"Slope {slope:.2f} dB/oct suggests the old brown-ish spectrum. "
         "C noise2() should produce a flatter, closer-to-pink result."
     )
+
+
+@pytest.mark.parametrize("seed", [0, 2, -1, 131073, 2**70 + 13])
+def test_split_blocks_and_scalar_calls(seed):
+    """Block boundaries, resets and backend switches preserve every state variable."""
+    actual = PinkNoiseGenerator(seed)
+    reference = PinkNoiseGenerator(seed)
+    for size in (0, 1, 511, 512, 513, 960, 1024, 4097):
+        assert actual.next_sample() == reference.next_sample()
+        samples = actual.generate_block(size)
+        np.testing.assert_array_equal(samples, [reference.next_sample() for _ in range(size)])
+        assert samples.dtype == np.int64
+        assert samples.flags.writeable
+        assert vars(actual) == vars(reference)
+    actual.reset()
+    np.testing.assert_array_equal(actual.generate_block(1024), PinkNoiseGenerator().generate_block(1024))
+
+
+def test_optional_backend_switch(monkeypatch):
+    """The Python path can continue a block rendered by the compiled extension."""
+    from pysbagen._core import pink_noise
+
+    generator = PinkNoiseGenerator()
+    first = generator.generate_block(960)
+    monkeypatch.setattr(pink_noise, "_native_block", None)
+    last = generator.generate_block(1400)
+    expected = PinkNoiseGenerator().generate_block(2360)
+    np.testing.assert_array_equal(np.concatenate([first, last]), expected)

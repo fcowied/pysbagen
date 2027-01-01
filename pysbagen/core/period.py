@@ -98,10 +98,16 @@ class Period:
         Returns:
             List of interpolated voices (one per channel)
         """
-        voices = []
-        for i in range(len(self.v0) if self.v0 else 16):
-            voices.append(self.get_voice_at(time_ms, i))
-        return voices
+        if not self.v0:
+            return [Voice.off() for _ in range(CONSTANTS.N_CHANNELS)]
+        duration = self.duration_ms()
+        if duration <= 0:
+            return [v.copy() for v in self.v0]
+        if len(self.v0) != len(self.v1):
+            return [self.get_voice_at(time_ms, i) for i in range(len(self.v0))]
+        # Every channel uses the same time fraction. interpolate_to clamps it.
+        t = (time_ms - self.start_time) / duration
+        return [a.interpolate_to(b, t) for a, b in zip(self.v0, self.v1)]
 
     def copy(self) -> "Period":
         """Create a deep copy of this period."""

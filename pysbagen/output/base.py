@@ -143,7 +143,9 @@ class WavOutput(AudioOutput):
 
         samples = np.clip(samples, -1.0, 1.0)
         int_samples = (samples * 32767).astype(np.int16)
-        self._file.writeframes(int_samples.tobytes())
+        # wave.close() finalizes both lengths once. Updating the header on
+        # every block forces multiple seeks and flushes per audio write.
+        self._file.writeframesraw(int_samples.tobytes())
         self._total_frames += len(samples)
 
     def stop(self) -> None:

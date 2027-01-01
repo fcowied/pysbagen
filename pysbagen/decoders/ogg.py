@@ -489,8 +489,12 @@ class OggDecoder(AudioDecoder):
             remaining -= chunk_len
 
         self._position = pos
-        output = np.vstack(chunks) if chunks else np.zeros((num_samples, self.channels), dtype=np.float64)
-        return output
+        # Most reads stay inside one pass through the background.
+        if len(chunks) == 1:
+            return chunks[0]
+        if not chunks:
+            return np.zeros((num_samples, self.channels), dtype=np.float64)
+        return np.vstack(chunks)
 
     def seek(self, position: int) -> None:
         if self._is_looper:

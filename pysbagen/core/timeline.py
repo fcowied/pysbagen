@@ -1,5 +1,6 @@
 """Timeline management for playback."""
 
+from functools import lru_cache
 from typing import List, Optional
 
 import numpy as np
@@ -10,6 +11,19 @@ from pysbagen._core.sine_table import get_sine_table
 from pysbagen.core.channel import Channel
 from pysbagen.core.sequence import Sequence
 from pysbagen.core.voice_spec import Voice, VoiceType
+
+
+@lru_cache(maxsize=4)
+def _block_arrays(size: int):
+    """Share immutable indices and the seed-zero dither used by each block."""
+    indices = np.arange(size, dtype=np.int64)
+    dither = np.empty(size, dtype=np.int64)
+    seed = 0
+    for i in range(size):
+        dither[i] = seed
+        seed = (seed * 0x660D + 0xF35F) & 0xFFFF
+    indices.flags.writeable = dither.flags.writeable = False
+    return indices, dither
 
 
 class Timeline:
@@ -38,6 +52,8 @@ class Timeline:
         self.current_period: Optional[Period] = None
         self.fade_interval_ms: int = CONSTANTS.FADE_INTERVAL_DEFAULT
 
+        # Keep integer multiplication wide even for a constant scalar gain.
+        self._sine = np.asarray(get_sine_table().table, dtype=np.int64)
         self._channels = [Channel.create() for _ in range(CONSTANTS.N_CHANNELS)]
         self._pink_noise = PinkNoiseGenerator()
         self._noise_buf = np.zeros(256, dtype=np.int32)
@@ -48,8 +64,7 @@ class Timeline:
         self._mix_input = mix_input
         self._mix_position = 0
 
-        for i in range(256):
-            self._noise_buf[i] = self._pink_noise.next_sample()
+        self._noise_buf[:] = self._pink_noise.generate_block(len(self._noise_buf))
 
     def set_time(self, time_ms: int) -> None:
         """Set the current playback time.
@@ -186,10 +201,16 @@ class Timeline:
 
         # Voices at start and end of chunk (for per-sample amplitude interpolation)
         t_end = self.current_time + int(num_samples * 1000 / sample_rate)
-        voices_start = self.get_voices_at(self.current_time)
-        voices_end = self.get_voices_at(t_end)
-
         trigger = self.update()
+        period = self.current_period
+        if period and period.v0 and period.v0 == period.v1 and t_end < period.end_time:
+            # A hold has no interpolation. Channel.apply_voice only reads these
+            # specifications, and oscillator offsets live on the channels.
+            voices_start = voices_end = period.v0
+        else:
+            voices_start = self.get_voices_at(self.current_time)
+            voices_end = self.get_voices_at(t_end)
+
         self._ensure_channels(voices_start, sample_rate, trigger)
 
         # BELL requires stateful per-sample decay — fall back to loop
@@ -212,8 +233,12 @@ class Timeline:
         # Pink noise block for the whole chunk
         noise_block = self._pink_noise.generate_block(num_samples)
 
-        table = np.asarray(get_sine_table().table, dtype=np.int64)
-        indices = np.arange(num_samples, dtype=np.int64)
+        table = self._sine
+        # Only retain ordinary playback buffers, never entire offline renders.
+        if num_samples <= 16384:
+            indices, rand = _block_arrays(num_samples)
+        else:
+            indices, rand = _block_arrays.__wrapped__(num_samples)
 
         out_l = np.zeros(num_samples, dtype=np.int64)
         out_r = np.zeros(num_samples, dtype=np.int64)
@@ -231,7 +256,10 @@ class Timeline:
                 continue
 
             # Per-sample amplitude interpolation (eliminates zipper noise)
-            amps = np.linspace(v0.amp, v1.amp, num_samples).astype(np.int64)
+            if v0.amp == v1.amp:
+                amps = int(v0.amp)
+            else:
+                amps = np.linspace(v0.amp, v1.amp, num_samples).astype(np.int64)
             ch = self._channels[ch_idx]
 
             if v0.typ == VoiceType.BINAURAL:
@@ -262,12 +290,6 @@ class Timeline:
                     out_r += mix_20bit[:, 1] * amps
 
         # Dithering (same as C: add previous random word before right-shift)
-        rand = np.zeros(num_samples, dtype=np.int64)
-        seed = 0
-        for i in range(num_samples):
-            prev = seed
-            seed = (seed * 0x660D + 0xF35F) & 0xFFFF
-            rand[i] = prev
         clamp = np.int64(0x7FFF0000)
         out_l = np.where(out_l <= clamp, out_l + rand, out_l)
         out_r = np.where(out_r <= clamp, out_r + rand, out_r)
@@ -299,10 +321,11 @@ class Timeline:
         rand0 = 0
         rand1 = 0
 
+        noise = self._pink_noise.generate_block(num_samples)
         for i in range(num_samples):
             tot1 = 0
             tot2 = 0
-            ns = self._pink_noise.next_sample()
+            ns = int(noise[i])
 
             mix1 = mix2 = 0
             if self._mix_input is not None:

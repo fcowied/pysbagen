@@ -4,6 +4,9 @@ import pytest
 
 from pysbagen._core.sine_table import SineTable, get_sine_table
 
+# The legacy sbagen.c sine table is scaled before the final 16-bit conversion.
+ST_AMP = 0x7FFFF
+
 
 def test_sine_table_singleton():
     """Test that SineTable is a singleton."""
@@ -29,13 +32,13 @@ def test_table_values():
     """Test that table values are in expected range."""
     table = SineTable()
     for val in table.table:
-        assert -32512 <= val <= 32512
+        assert -ST_AMP <= val <= ST_AMP
 
 
 def test_lookup_at_peak():
     """Test that peak values are correct."""
     table = SineTable()
     assert table.table[0] == pytest.approx(0, abs=1)
-    assert table.table[4096] == pytest.approx(32512, abs=1)
+    assert table.table[4096] == pytest.approx(ST_AMP, abs=1)
     assert table.table[8192] == pytest.approx(0, abs=1)
-    assert table.table[12288] == pytest.approx(-32512, abs=1)
+    assert table.table[12288] == pytest.approx(-ST_AMP, abs=1)

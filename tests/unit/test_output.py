@@ -86,3 +86,17 @@ def test_output_sample_rate(tmp_path):
     output_file = tmp_path / "test.raw"
     output = FileOutput(str(output_file), 48000)
     assert output.sample_rate == 48000
+
+
+def test_wav_finalizes_multiple_blocks(tmp_path):
+    """Closing the stream records the full frame count and the last partial block."""
+    import wave
+
+    path = tmp_path / "blocks.wav"
+    output = WavOutput(str(path), 48000)
+    for size in (960, 960, 120):
+        output.write(np.zeros((size, 2)))
+    output.stop()
+    with wave.open(str(path), "rb") as stream:
+        assert stream.getnframes() == 2040
+        assert len(stream.readframes(2040)) == 2040 * 4

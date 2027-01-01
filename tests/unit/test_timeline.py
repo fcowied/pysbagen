@@ -85,3 +85,42 @@ def test_timeline_stereo_output(simple_sequence):
     timeline = Timeline(simple_sequence, clock)
     chunk = timeline.generate_chunk(512, 44100)
     assert chunk.shape[1] == 2
+
+
+def test_steady_and_changing_blocks(monkeypatch):
+    """Check holds, a boundary, interpolation and bells with and without native noise."""
+    from pysbagen._core import pink_noise
+
+    start = [Voice.binaural(234, 5, 12), Voice.pink_noise(7)]
+    end = [Voice.binaural(300, 3, 20), Voice.pink_noise(11)]
+    bell = [Voice.bell(600, 5), Voice.pink_noise(11)]
+    seq = Sequence(periods=[
+        Period(0, 40, start, start),
+        Period(40, 80, start, end),
+        Period(80, 120, bell, bell),
+        Period(120, 160, end, end),
+    ])
+
+    def render():
+        """Use exactly 20 ms per block to exercise both sides of each boundary."""
+        timeline = Timeline(seq, FixedClock(0))
+        return np.concatenate([timeline.generate_chunk(960, 48000) for _ in range(8)])
+
+    actual = render()
+    monkeypatch.setattr(pink_noise, "_native_block", None)
+    np.testing.assert_array_equal(actual, render())
+
+
+def test_constant_gain_matches_interpolation(simple_sequence):
+    """Full-range scalar gains use the same wide arithmetic as a gain ramp."""
+    from pysbagen._core.sine_table import get_sine_table
+
+    timeline = Timeline(simple_sequence, FixedClock(0))
+    samples = timeline.generate_chunk(960, 48000)
+    table = get_sine_table().table.astype(np.int64)
+    # Dither is added before the fixed-point right shift and is under one PCM step.
+    for channel, frequency in enumerate((205, 195)):
+        step = int(frequency * len(table) * 65536 / 48000)
+        indices = (np.arange(960) * step >> 16) % len(table)
+        expected = table[indices] * 4096 / 2**31
+        np.testing.assert_allclose(samples[:, channel], expected, atol=1/32768, rtol=0)
