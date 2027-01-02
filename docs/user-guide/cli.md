@@ -665,6 +665,13 @@ SBAGEN_LOOPER=d28.851 s49.200 f2.000
 
 This means: begin looping at 28.851 s into the file, the loop spans 49.2 s, and a 2-second cross-fade is applied each time the loop wraps.
 
+The last two seconds of this region overlap the first two seconds of the
+next pass. After the first pass the pattern repeats every 47.2 seconds.
+The decoder reads Vorbis comments directly and preserves stereo. Legacy
+tags such as `s4-12 f0.2 #0 c2 #1 c1` use random segments and the default
+`#0` settings. A missing tag repeats the full file. An invalid loop setting
+also repeats the full file and emits a warning.
+
 Use `pysbagen make-loopable` to find and write these tags automatically. You can also write them manually with a Vorbis comment tool:
 
 ```bash
